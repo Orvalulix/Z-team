@@ -1,18 +1,27 @@
 {
-  "checked_at": "2026-12-21T06:04:40Z",
+  "checked_at": "2026-12-21T17:49:34Z",
   "sources": {
     "strata": {
       "source": "strata",
       "old_patch": "4.10.3",
-      "new_patch": "4.10.3",
+      "new_patch": "5.0",
       "old_records": 144,
-      "new_records": 144,
-      "added": 0,
+      "new_records": 165,
+      "added": 21,
       "removed": 0,
       "modified": 0,
       "mission_sources_modified": null,
       "examples": {
-        "added": [],
+        "added": [
+          "sig|asteroidbespoke_template",
+          "sig|asteroidbespoke_valak",
+          "sig|fps_aphorite_v5",
+          "sig|fps_dolivine_v5",
+          "sig|fps_sadaryx_v5",
+          "sig|groundvehicle_feynmaline_v5",
+          "sig|groundvehicle_glacosite_v5",
+          "sig|surfacecommon_aluminum_v5"
+        ],
         "removed": [],
         "modified": []
       },
@@ -24,17 +33,29 @@
     "forge": {
       "source": "forge",
       "old_patch": "4.10.3",
-      "new_patch": "4.10.3",
+      "new_patch": "5.0",
       "old_records": 1624,
-      "new_records": 1624,
-      "added": 0,
+      "new_records": 1711,
+      "added": 87,
       "removed": 0,
-      "modified": 0,
-      "mission_sources_modified": 0,
+      "modified": 2,
+      "mission_sources_modified": 47,
       "examples": {
-        "added": [],
+        "added": [
+          "armor_pieces|Venture Arms \"Rust Society\"",
+          "armor_pieces|Venture Core \"Rust Society\"",
+          "armor_pieces|Venture Helmet \"Rust Society\"",
+          "armor_pieces|Venture Legs \"Rust Society\"",
+          "ship_components|BoreMax",
+          "ship_components|MaxLift Tractor Beam",
+          "ship_components|Metamaterial Test #173",
+          "ship_components|Metamaterial Test #174"
+        ],
         "removed": [],
-        "modified": []
+        "modified": [
+          "ship_components|Metamaterial Test #146",
+          "ship_components|Metamaterial Test #152"
+        ]
       },
       "review_required": false,
       "hard_stop": false,
