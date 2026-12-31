@@ -1,0 +1,46 @@
+name: Z-Team Craft Center - controles techniques
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'scripts/**'
+      - '.github/workflows/zteam-checks.yml'
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  quality-and-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer Chromium et Playwright
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install 'playwright==1.56.0'
+          python -m playwright install --with-deps chromium
+      - name: Tests de validation des sources
+        run: |
+          python scripts/test_refresh.py
+          python scripts/test_quality.py
+          python scripts/test_uex_sales.py
+          python scripts/verify_site.py
+          python scripts/test_mission_sources.py
+      - name: Tests du Craft Center et interface
+        run: |
+          python scripts/test_browser.py
+          python scripts/test_planner.py
+          python scripts/test_planner_share.py
+          python scripts/test_sales_browser.py
+          python scripts/test_craft_center.py
+          python scripts/test_dismantling.py
+          python scripts/test_mission_browser.py
+          python scripts/test_autolist.py
