@@ -1,5 +1,4 @@
 name: Z-Team - actualisation des donnees
-
 on:
   workflow_dispatch:
     inputs:
@@ -9,16 +8,12 @@ on:
         type: boolean
         default: false
   schedule:
-    # Deux controles par jour en UTC.
     - cron: '17 5,17 * * *'
-
 permissions:
   contents: write
-
 concurrency:
   group: zteam-data-updates
   cancel-in-progress: false
-
 jobs:
   update-data:
     runs-on: ubuntu-latest
@@ -27,18 +22,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: true
-
       - name: Installer Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-
       - name: Tester les validateurs et l'integrite du site
         run: |
           python scripts/test_refresh.py
           python scripts/test_quality.py
           python scripts/verify_site.py
-
+          python scripts/test_mission_sources.py
       - name: Synchroniser Strata (Mining) et Forge (Crafting)
         shell: bash
         run: |
@@ -47,34 +40,32 @@ jobs:
           else
             python scripts/refresh_sources.py --site site
           fi
-
       - name: Verifier le module UEX (prix et SCU)
         run: python scripts/test_uex_sales.py
-
       - name: Synchroniser UEX (Revente)
         env:
           UEX_TOKEN: ${{ secrets.UEX_TOKEN }}
         run: python scripts/refresh_uex_sales.py --site site
-
+      - name: Enrichir les missions et donneurs de blueprints (API communautaire, conserve le cache en cas de panne)
+        run: python scripts/refresh_mission_sources.py --site site
       - name: Sauvegarder les donnees validees dans main
         shell: bash
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add site/data/
+          git add site/data/ site/mission_sources.json
           if git diff --cached --quiet; then
             echo 'Aucune nouvelle donnee validee a publier.'
           else
-            git commit -m 'chore: mise a jour automatique des donnees Z-Team'
+            git commit -m 'chore: donnees Craft Center mises a jour'
             git push origin HEAD:main
           fi
-
       - name: Resume des resultats
         if: always()
         shell: bash
         run: |
           {
-            echo '## Z-Team - Etat des donnees'
+            echo '## Z-Team Craft Center - Etat des donnees'
             echo ''
             echo 'Fichiers disponibles apres le controle :'
             echo '```'
