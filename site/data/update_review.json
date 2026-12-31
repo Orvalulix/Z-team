@@ -1,0 +1,45 @@
+{
+  "checked_at": "2026-12-31T13:03:23Z",
+  "sources": {
+    "strata": {
+      "source": "strata",
+      "old_patch": "5.0",
+      "new_patch": "5.0",
+      "old_records": 165,
+      "new_records": 165,
+      "added": 0,
+      "removed": 0,
+      "modified": 0,
+      "mission_sources_modified": null,
+      "examples": {
+        "added": [],
+        "removed": [],
+        "modified": []
+      },
+      "review_required": false,
+      "hard_stop": false,
+      "reasons": [],
+      "comparison": "Comparaison automatique : vérifie les écarts, pas les données du jeu."
+    },
+    "forge": {
+      "source": "forge",
+      "old_patch": "5.0",
+      "new_patch": "5.0",
+      "old_records": 1711,
+      "new_records": 1711,
+      "added": 0,
+      "removed": 0,
+      "modified": 0,
+      "mission_sources_modified": 0,
+      "examples": {
+        "added": [],
+        "removed": [],
+        "modified": []
+      },
+      "review_required": false,
+      "hard_stop": false,
+      "reasons": [],
+      "comparison": "Comparaison automatique : vérifie les écarts, pas les données du jeu."
+    }
+  }
+}
