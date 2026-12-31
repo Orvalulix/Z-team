@@ -197,6 +197,11 @@
 @media(max-width:790px){.dism-record-form{grid-template-columns:repeat(2,minmax(0,1fr))}.dism-record-form button{grid-column:1/-1}.dism-summary{grid-template-columns:1fr 1fr 1fr}}
 @media(max-width:500px){.dism-count-field{flex:1 1 100%}.dism-results .dism-result-row{flex-direction:column}.dism-result{width:100%}.dism-summary span{padding:7px;font-size:11px}.dism-summary strong{font-size:18px}.dism-record-form{grid-template-columns:1fr}.dism-observation{align-items:flex-start;flex-direction:column}}
 
+
+/* Source de blueprint — fiche du contrat avec identite et disponibilite explicites */
+.zt-mission-list{gap:12px}.zt-mission-list .zt-mission-card{display:block;padding:15px;background:linear-gradient(145deg,#121a25,#0d131c);border:1px solid #344253;border-left:3px solid #d85260;border-radius:12px;overflow-wrap:anywhere}
+.zt-mission-list .zt-mission-incomplete{border-left-color:#b58b53}.zt-mission-head{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}.zt-mission-head h5{font-size:17px;line-height:1.25;margin:2px 0 0;color:#fff}.zt-mission-eyebrow{display:block;font-size:10px;letter-spacing:.12em;font-weight:800;color:#fa8996}.zt-mission-incomplete .zt-mission-eyebrow{color:#e8bd7e}.zt-mission-chance{font-size:11px;border-radius:7px;padding:6px 9px;background:#273140;color:#eee;max-width:230px;line-height:1.5}.zt-mission-technical{font-size:11px;color:#a5b3c0;margin:5px 0 0}.zt-mission-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.zt-mission-field{padding:9px 10px;border:1px solid #303c4c;border-radius:8px;min-width:0;background:#101721}.zt-mission-field dt{font-size:10px;color:#9daebf;letter-spacing:.02em}.zt-mission-field dd{margin:4px 0 0;font-size:12px;font-weight:650;color:#eff4f9}.zt-mission-unknown{color:#f0bc76;font-weight:500}.zt-mission-steps{padding:11px 12px;border:1px solid #70515d;border-radius:8px;background:rgba(164,49,64,.12)}.zt-mission-steps strong,.zt-mission-more strong{font-size:12px;color:#fff}.zt-mission-steps p,.zt-mission-more{font-size:12px;margin:6px 0 0;color:#d6e0e9;line-height:1.6}.zt-mission-warning{font-size:12px;color:#edc78d;background:#241c1b;padding:8px 10px;border-radius:7px;margin:10px 0}.zt-mission-caption{font-size:11px;color:#abb7c4;margin:10px 0 0}.zt-mission-more ul{margin:4px 0;padding-left:18px}.zt-mission-more li{background:none;border:0;padding:1px 0;font-size:12px}.zt-mission-actions{margin-top:12px;display:flex;gap:7px;flex-wrap:wrap}.zt-mission-actions a{display:inline-flex;border:1px solid #7e4851;border-radius:8px;padding:8px 10px;background:#2d1a23;color:#ffcbd0;text-decoration:none;font-size:12px;font-weight:750}.zt-mission-actions a:hover{background:#49222f;color:#fff}.zt-proc-recap li small{display:block;color:#b9c8d6;line-height:1.5;margin:3px 0 7px}
+@media(max-width:650px){.zt-mission-list .zt-mission-card{padding:11px}.zt-mission-facts{grid-template-columns:1fr;gap:7px}.zt-mission-head h5{font-size:15px}.zt-mission-chance{max-width:100%}}
 </style>
 <style>
 .prospect-picker{border-top:2px solid var(--red);padding:20px 22px}.prospect-filter-grid{display:grid;grid-template-columns:minmax(190px,1.25fr) minmax(170px,1fr) auto;align-items:end;gap:13px}.prospect-filter-grid select{height:49px;width:100%;font-size:15px;font-weight:750}.prospect-cta .btn{height:49px}.prospect-output{margin-top:18px;display:grid;gap:16px}.prospect-banner{background:linear-gradient(112deg,#1d2531 0%,#131923 55%,#24121c 100%);border:1px solid #3b4351;border-left:4px solid var(--red);border-radius:15px;padding:24px;display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap}.prospect-banner h3{font-size:clamp(28px,3vw,38px);line-height:1;margin:10px 0;letter-spacing:-.045em}.prospect-banner p{color:var(--muted);margin:0}.prospect-kpis{display:flex;flex-wrap:wrap;gap:12px}.prospect-kpi{min-width:125px;border:1px solid var(--stroke-bright);border-radius:10px;padding:13px 16px;background:rgba(0,0,0,.21)}.prospect-kpi strong{display:block;font-family:var(--mono);font-size:23px;line-height:1.15;color:#fff}.prospect-kpi small{font-size:11px;color:var(--muted)}.prospect-card-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}.prospect-card{min-width:0}.prospect-card h3{font-size:17px;font-weight:800;margin:0 0 5px}.prospect-card-head{display:flex;justify-content:space-between;align-items:start;gap:10px;margin-bottom:15px;flex-wrap:wrap}.prospect-card-head p{font-size:12px;color:var(--muted);margin:0}.rs-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.rs-card{background:#0c1119;border:1px solid #3e4856;border-radius:9px;padding:12px 6px;text-align:center;color:var(--ink);min-width:0;display:flex;flex-direction:column;gap:4px;align-items:center}.rs-card:hover{border-color:var(--red);background:#261923}.rs-card strong{font-family:var(--mono);font-size:clamp(13px,1.5vw,18px);white-space:nowrap}.rs-card small{color:var(--muted);font-size:10px}.rs-card.theoretical{border-style:dashed;color:#acb6c5;opacity:.75}.rs-card.theoretical strong{font-size:clamp(12px,1.3vw,16px)}.rs-card:focus-visible{opacity:1}.prospect-notice{font-size:11px;color:var(--muted);margin:13px 0 0}.location-row,.ref-row{border:1px solid var(--stroke);background:#161d27;border-radius:9px;padding:12px 13px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}.location-row+.location-row,.ref-row+.ref-row{margin-top:7px}.location-row strong,.ref-row strong{display:block;overflow-wrap:anywhere;font-size:13px}.location-row small,.ref-row small{color:var(--muted);font-size:11px}.location-index{border:1px solid #43515e;border-radius:7px;padding:4px 7px;font-size:12px;font-family:var(--mono);color:#b7cad8;white-space:nowrap;flex-shrink:0}.ref-val{border-radius:7px;padding:6px 9px;font-family:var(--mono);font-size:16px;font-weight:850;white-space:nowrap;flex-shrink:0}.ref-val.plus{color:#74d9b5;background:#14382f}.ref-val.minus{color:#ff929b;background:#42232d}.ref-val.unknown{color:#adb9c7;background:#28313c;font-size:13px}.prospect-subtitle{margin:16px 0 9px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#d0d8e3;font-weight:800}.intellinks{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}.intel-fact-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.intel-fact{padding:13px;border:1px solid var(--stroke);border-radius:10px;background:#171d26}.intel-fact strong{display:block;margin-top:3px;font-size:15px}.intel-fact small{color:var(--muted)}.prospect-details{border:1px solid #3c4653;border-radius:10px;padding:11px 13px;margin-top:12px}.prospect-details summary{cursor:pointer;font-weight:800;font-size:12px}.prospect-details[open] summary{margin-bottom:12px}.prospect-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.prospect-empty{border:1px solid var(--stroke);border-radius:13px;padding:25px;background:#151b24;margin-top:17px}.prospect-empty h3{font-size:20px;margin:0 0 8px}.prospect-empty p{color:var(--muted);margin:0 0 14px}.ref-mini-note{font-size:11px;color:#9eacbb;line-height:1.6}.loc-list{max-height:450px;overflow:auto;padding-right:3px;scrollbar-color:#657180 transparent}.prospect-sources a{font-size:12px}.prospect-source-tag{display:inline-block;font-size:11px;color:#9aa9b9;margin-right:7px}.prospect-mini-copy{font-size:12px;line-height:1.7;color:#c0ccd9;margin-top:12px}.prospect-mini-copy strong{color:white}
@@ -648,6 +653,106 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 .zt-sale-shortcuts .btn{white-space:normal;text-align:center}
 @media(max-width:600px){.zt-sale-shortcuts{display:grid;grid-template-columns:1fr 1fr}.zt-sale-uex-link{grid-column:1/-1;margin:2px 0 6px}}
 </style>
+
+<style id="zt-space-layout">
+/* Layout ergonomique grands écrans — V16.2.1. Conserve toute la logique et le logo Z-Team. */
+:root { --zt-content-gap:18px; }
+
+/* La page d'accueil et les outils occupent réellement le moniteur, sans étirement infini. */
+.division-home {
+  width:100%; max-width:2200px;
+  padding-inline:clamp(18px,3vw,52px);
+}
+.division-grid { gap:clamp(13px,1.3vw,20px); }
+@media (min-width:1710px) {
+  .division-grid { grid-template-columns:repeat(4,minmax(0,1fr))!important; }
+  .division-card { min-width:0; min-height:218px; }
+  .division-card>span:nth-child(3) { max-width:90%; }
+}
+
+@media (min-width:1240px) {
+  .shell { max-width:2480px; grid-template-columns:clamp(224px,12.8vw,252px) minmax(0,1fr); }
+  .main { padding:24px clamp(24px,2.15vw,45px) 60px; }
+  /* La bibliothèque reste compacte. La fiche (mission / recette) est prioritaire. */
+  #view-crafting .craft-layout,
+  #view-dismantling .craft-layout {
+    grid-template-columns:clamp(300px,21.4vw,415px) minmax(0,1fr);
+    gap:var(--zt-content-gap);
+    align-items:start;
+  }
+  .craft-list-panel { padding:19px 17px; }
+  .craft-detail-panel { padding:clamp(18px,1.5vw,26px); }
+  .craft-list-row { gap:8px; }
+  .craft-detail-showcase { grid-template-columns:minmax(165px,220px) minmax(0,1fr);gap:18px; }
+  .craft-slot { grid-template-columns:minmax(0,1fr) max-content minmax(175px,210px);gap:14px; }
+  .craft-slot label { grid-column:auto;max-width:none; }
+  .craft-slot label input { min-width:0;width:100%; }
+  .craft-slot .qty { white-space:nowrap; }
+  .zt-mission-facts { grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
+  .zt-mission-field { padding:12px 14px; }
+  .zt-mission-field dd { font-size:13px;line-height:1.55; }
+  .zt-mission-head h5 { font-size:19px; }
+  .zt-mission-chance { max-width:none;white-space:nowrap; }
+  .zt-mission-card { padding:20px!important; }
+  .zt-mission-steps { padding:13px 15px; }
+  .zt-mission-steps p, .zt-mission-more { font-size:13px; }
+  .zt-mission-warning { font-size:12px; }
+  .zt-mission-actions a { white-space:nowrap; }
+}
+
+/* Largeur médiane : empilement plutôt que deux colonnes microscopiques. */
+@media (min-width:901px) and (max-width:1239px) {
+  .craft-layout { grid-template-columns:minmax(0,1fr); }
+  .craft-list { max-height:360px; }
+  .main { padding-inline:clamp(20px,3vw,32px); }
+}
+
+/* Ne jamais couper les mots ordinaires pour combler un manque de place artificiel. */
+.craft-detail-panel, .zt-mission-list .zt-mission-card { overflow-wrap:normal;word-break:normal; }
+.craft-list-row strong, .craft-need-line strong, .zt-proc-item strong,
+.location-row strong, .ref-row strong { overflow-wrap:break-word;word-break:normal; }
+.zt-mission-technical, .zt-mission-field dd, .zt-mission-steps,
+.zt-mission-more, .zt-mission-caption { overflow-wrap:break-word;word-break:normal; }
+.zt-mission-chance, .badge, .craft-slot .qty { flex-shrink:0; }
+.craft-detail-panel .btn, .zt-mission-actions a, .craft-actions .btn { text-wrap:pretty; }
+
+/* Aligner les commandes et formulaires dès que la largeur est disponible. */
+@media (min-width:1240px) {
+  .craft-toolbar .craft-search-row { grid-template-columns:minmax(0,2.2fr) minmax(240px,1fr); }
+  .zt-project-controls { gap:10px; }
+  .zt-proc-top { align-items:center; }
+  .zt-sale-controls { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .craft-lot-form { grid-template-columns:minmax(210px,2fr) minmax(110px,1fr) minmax(120px,1fr) auto; }
+}
+
+/* Pas de mini-colonnes et aucune perte des comportements mobiles existants. */
+@media (max-width:900px) {
+  .division-home { width:100%;max-width:100%; }
+}
+@media (max-width:650px) {
+  .zt-mission-head { gap:8px; }
+  .zt-mission-chance { white-space:normal;flex-shrink:1; }
+  .zt-mission-list .zt-mission-card { overflow-wrap:break-word; }
+}
+</style>
+<style id="zteam-v17-autolist">
+.al-top{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:14px}.al-search{position:relative}#view-autolist .al-top .field{max-width:none}#view-autolist .al-top input,#view-autolist .al-top select{width:100%;max-width:none}
+.al-matches{position:absolute;z-index:20;left:0;right:0;top:100%;margin-top:4px;background:#141c26;border:1px solid #43505f;border-radius:10px;overflow:auto;max-height:340px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.al-matches.is-hidden{display:none}.al-matches p{padding:10px 14px;margin:0}
+.al-matches button{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:44px;align-items:center;padding:9px 14px;background:none;border:0;border-bottom:1px solid #263140;color:inherit;text-align:left}
+.al-matches button:hover,.al-matches button:focus-visible{background:#22303f}.al-matches small,.al-bp small,.al-row small{color:#a9b5c3;font-size:12px}
+.al-bp{display:grid;grid-template-columns:minmax(0,1fr) 100px 130px auto;gap:10px 14px;align-items:end;padding:14px 0;border-top:1px solid #2b3643}.al-bp:first-child{margin-top:16px}
+.al-bp-name{align-self:center}.al-bp-name strong{font-size:15px;display:block;overflow-wrap:anywhere}.al-bp label,.al-track label{font-size:12px;color:#a9b5c3;display:block}
+.al-bp input,.al-track input{width:100%;margin-top:3px;padding:8px 10px}.al-bp details{grid-column:1/-1}.al-bp summary{cursor:pointer;font-size:13px;padding:4px 0}
+.al-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;padding-top:8px}
+.al-progress{margin:0 0 12px}.al-stop{border:1px solid #2b3643;border-radius:12px;margin-bottom:14px;overflow:hidden}
+.al-stop header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 16px;background:#18222e}.al-stop h3{margin:0;font-size:16px;overflow-wrap:anywhere}
+.al-row{display:grid;grid-template-columns:minmax(0,1fr) 120px 230px;gap:8px 16px;align-items:center;padding:12px 16px;border-top:1px solid #2b3643}
+.al-what small{display:block;margin-top:2px}.al-what strong{font-size:15px;margin-right:8px}.al-q{font-size:12px;color:#a9b5c3;white-space:nowrap}.al-q-set{color:#ffc4ca;font-weight:700}
+.al-amount b{font-size:21px}.al-amount small{display:block}.al-track{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:end}
+.al-done .al-what,.al-done .al-amount{opacity:.55}.al-done .al-what strong{text-decoration:line-through}.al-note{margin:0;padding:10px 16px;font-size:13px;color:#a9b5c3}
+@media(max-width:760px){.al-top{grid-template-columns:1fr}.al-bp{grid-template-columns:1fr 1fr}.al-bp-name{grid-column:1/-1}.al-row{grid-template-columns:minmax(0,1fr) auto}.al-track{grid-column:1/-1;grid-template-columns:1fr 1fr}.al-amount{text-align:right}}
+</style>
 </head>
 <body class="home-mode">
 <div aria-labelledby="homeTitle" class="division-home" id="divisionHome">
@@ -693,6 +798,7 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 <button class="nav-btn" data-view="revente" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 12h8M8 17h5"/></svg> Revente · prix &amp; SCU</button>
 </nav>
 <nav aria-label="Craft Center" class="nav is-hidden" id="navCrafting">
+<button class="nav-btn" data-view="autolist" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg> Liste automatique</button>
 <button class="nav-btn" data-view="crafting" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 12h8M8 17h5"/></svg> Blueprints</button>
 <button class="nav-btn" data-view="collecte" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h3l2 2 4-5M14 7h7M4 16h3l2 2 4-5M14 17h7"/></svg> Besoins en ressources</button>
 </nav>
@@ -830,6 +936,19 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 </div>
 </div>
 </section>
+<!-- LISTE AUTOMATIQUE -->
+<section aria-labelledby="heading-autolist" class="view" id="view-autolist">
+<div class="section-heading"><h2 id="heading-autolist">Liste automatique</h2><span class="muted" id="alProject"></span></div>
+<div class="panel">
+<div class="al-top"><div class="field al-search"><label class="field-label" for="alQuery">Que veux-tu fabriquer ?</label><input autocomplete="off" id="alQuery" placeholder="Nom du blueprint…" type="search"/><div class="al-matches is-hidden" id="alMatches"></div></div>
+<div class="field"><label class="field-label" for="alSystem">Où chercher</label><select id="alSystem"><option value="all">Tous les systèmes</option><option value="S">Stanton</option><option value="P">Pyro</option><option value="N">Nyx</option></select></div></div>
+<div id="alPlan"></div>
+</div>
+<div class="panel" style="margin-top:17px">
+<div class="section-heading"><h2>À récupérer</h2><div class="craft-actions is-hidden" id="alActions"><button class="btn compact primary" id="alCopy" type="button">Copier pour Discord</button><button class="btn compact ghost" id="alExport" type="button">Exporter (JSON)</button><button class="btn compact ghost" id="alReset" type="button">Remettre à zéro</button></div></div>
+<div id="alResult"><p class="muted">Chargement des blueprints…</p></div>
+</div>
+</section>
 <!-- CRAFTING DIVISION -->
 <section aria-labelledby="heading-crafting" class="view" id="view-crafting">
 <div class="section-heading"><h2 id="heading-crafting">Craft Center · blueprints</h2><span class="muted" id="craftPatchLabel">Catalogue de blueprints</span></div>
@@ -860,7 +979,7 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 <div class="craft-lots-panel" id="craftLotsPanel"><div class="craft-list-head"><strong>Stock par qualité</strong><span class="muted">Facultatif · lots Q0–1000</span></div>
 <form class="craft-lot-form" id="craftLotForm">
 <div class="field"><label class="field-label" for="craftLotResource">Matériau</label><select id="craftLotResource" required=""><option value="">Choisir un matériau</option></select></div>
-<div class="field"><label class="field-label" for="craftLotQty">Quantité (cSCU)</label><input id="craftLotQty" max="10000000" min="0.001" required="" step="any" type="number" value="10"/></div>
+<div class="field"><label class="field-label" for="craftLotQty">Quantité (cSCU ou unités)</label><input id="craftLotQty" max="10000000" min="0.001" required="" step="any" type="number" value="10"/></div>
 <div class="field"><label class="field-label" for="craftLotQuality">Qualité</label><input id="craftLotQuality" max="1000" min="0" required="" step="1" type="number" value="500"/></div>
 <div class="field"><label class="field-label">Ajouter un lot</label><button class="btn primary" type="submit">Ajouter</button></div>
 </form>

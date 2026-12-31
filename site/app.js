@@ -73,7 +73,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   const sysLabel = ids => ids.map(id=>SYSTEMS[id]).join(' · ');
   let restoringNavigation=false;
   let currentView='prospect';
-  const allViews=['prospect','scanner','catalogue','calcul','chrono','salvage','collecte','crafting','dismantle','revente'];
+  const allViews=['prospect','scanner','catalogue','calcul','chrono','salvage','collecte','crafting','dismantle','revente','autolist'];
   function commitNavigation(){
     if(restoringNavigation)return;
     const u=new URL(location.href);
@@ -90,12 +90,13 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
       btn.classList.toggle('active',yes);
       if(yes) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
     });
-    $('breadcrumbView').textContent=({prospect:'PROSPECTION',scanner:'DÉCODEUR RS',catalogue:'MINERAIS',calcul:'RAFFINAGE',salvage:'RÉCUPÉRATION',collecte:'BESOINS EN RESSOURCES',chrono:'CHRONO',crafting:'BLUEPRINTS',revente:'REVENTE'})[name];
+    $('breadcrumbView').textContent=({prospect:'PROSPECTION',scanner:'DÉCODEUR RS',catalogue:'MINERAIS',calcul:'RAFFINAGE',salvage:'RÉCUPÉRATION',collecte:'BESOINS EN RESSOURCES',chrono:'CHRONO',crafting:'BLUEPRINTS',autolist:'LISTE AUTOMATIQUE',revente:'REVENTE'})[name];
     if(name==='prospect') renderProspect();
     if(name==='catalogue') renderCatalog();
     if(name==='collecte') {renderCollection();if(typeof renderCraftNeeds==='function')renderCraftNeeds();}
-    if(name==='crafting'&&typeof renderCrafting==='function'){renderCrafting();if(typeof loadCraftCatalog==='function')loadCraftCatalog();}
+    if(name==='crafting'&&typeof renderCrafting==='function'){renderCrafting();if(typeof loadCraftCatalog==='function')loadCraftCatalog();if(typeof loadMissionSources==='function')loadMissionSources();}
     if(name==='dismantle'&&typeof renderDismantle==='function'){renderDismantle();if(typeof loadCraftCatalog==='function')loadCraftCatalog();}
+    if(name==='autolist'){renderAutoList();loadCraftCatalog();loadMissionSources();}
     if(name==='calcul') updateEstimate();
     if(name==='revente') renderSales();
     if(name==='chrono') updateClock();
@@ -171,7 +172,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   // L'ancien référentiel est conservé pour navigation hors ligne, MAIS ses indices ne sont pas présentés comme vérifiés.
   const STRATA_CURRENT = window.ZTEAM_MINING_DATA || null;
   const STRATA_VERIFIED = !!(
-    STRATA_CURRENT && STRATA_CURRENT.meta && /^4\.\d+(\.\d+)?$/.test(String(STRATA_CURRENT.meta.current_patch||'')) &&
+    STRATA_CURRENT && STRATA_CURRENT.meta && /^\d+\.\d+(\.\d+)?$/.test(String(STRATA_CURRENT.meta.current_patch||'')) &&
     (function(p){const x=String(p||'').split('.').map(Number);return x[0]>4||(x[0]===4&&(x[1]>10||(x[1]===10&&(x[2]||0)>=3)));})(STRATA_CURRENT.meta.current_patch) &&
     STRATA_CURRENT.location_ores && Object.keys(STRATA_CURRENT.location_ores).length >= 35 &&
     STRATA_CURRENT.scanner_signals && Object.keys(STRATA_CURRENT.scanner_signals).length >= 45 &&
@@ -537,7 +538,17 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   let craftPlan=safeLocal.get('craftBlueprintPlan',[]);
   craftPlan=Array.isArray(craftPlan)?craftPlan.filter(x=>x&&typeof x.id==='string'&&Number.isFinite(x.qty)&&x.qty>0&&x.qty<=9999).slice(0,250):[];
   // Multi-project planner — each project stores blueprint ids only. Stock stays device-wide.
-  const cleanPlan=items=>Array.isArray(items)?items.filter(x=>x&&typeof x.id==='string'&&x.id.length<240&&Number.isInteger(Number(x.qty))&&Number(x.qty)>0&&Number(x.qty)<=9999).slice(0,250).map(x=>({id:x.id,qty:Number(x.qty),name:String(x.name||'').slice(0,150)})):[];
+  // q = qualité visée pour tout le blueprint ; qs = qualité visée par ingrédient (index de recette).
+  const validQ=v=>Number.isInteger(v)&&v>=0&&v<=1000;
+  function cleanQuality(x){
+    const out={};if(validQ(x.q))out.q=x.q;
+    if(x.qs&&typeof x.qs==='object'&&!Array.isArray(x.qs)){
+      const qs=Object.fromEntries(Object.entries(x.qs).filter(([k,v])=>/^\d{1,2}$/.test(k)&&validQ(v)).slice(0,40));
+      if(Object.keys(qs).length)out.qs=qs;
+    }
+    return out;
+  }
+  const cleanPlan=items=>Array.isArray(items)?items.filter(x=>x&&typeof x.id==='string'&&x.id.length<240&&Number.isInteger(Number(x.qty))&&Number(x.qty)>0&&Number(x.qty)<=9999).slice(0,250).map(x=>({id:x.id,qty:Number(x.qty),name:String(x.name||'').slice(0,150),...cleanQuality(x)})):[];
   let craftProjects=safeLocal.get('craftProjectsV154',null);
   if(!Array.isArray(craftProjects)||!craftProjects.length)craftProjects=[{id:'principal',name:'Projet principal',items:cleanPlan(craftPlan)}];
   craftProjects=craftProjects.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.items)).slice(0,25).map(x=>({id:x.id.slice(0,60),name:x.name.slice(0,70),items:cleanPlan(x.items)}));
@@ -608,53 +619,83 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   const fmtCraft=n=>fmt(n,{maximumFractionDigits:3});
   const numCraft=(v)=>{const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=1e9?n:0;};
   function craftKind(name){return craftKinds[name]||name;}
-  function craftMaterialClass(name){const n=String(name).trim().toLowerCase();return oreLexicon.has(n)?'Mining':salvageLexicon.has(n)?'Salvage':'Autre';}
+  function craftMaterialClass(name){const n=String(name).trim().toLowerCase();return oreLexicon.has(n)||mineSites.has(mineKey(name))?'Mining':salvageLexicon.has(n)?'Salvage':'Autre';}
+  // Tous les gisements Strata (vaisseau, ROC, main), indexés par minerai.
+  const MINE_METHODS={ship:'Minage vaisseau',vehicle:'Minage au ROC',fps:'Minage à la main'};
+  const MINE_ALIAS={aluminium:'aluminum',quantainium:'quantanium','pressurized ice':'ice','carinite (pure)':'carinitepure'};
+  function mineKey(name){
+    const n=String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+    const s=MINE_ALIAS[n]?n:n.replace(/\s*\((?:ore|raw)\)$/,'').replace(/^raw\s+/,'').replace(/\s+ore$/,'');
+    return MINE_ALIAS[s]||s;
+  }
+  const mineSites=new Map();
+  if(STRATA_VERIFIED){
+    const lagrange={};
+    for(const [point,types] of Object.entries(STRATA_CURRENT.lagrange_presets||{}))for(const t of Array.isArray(types)?types:[])(lagrange[t] ||= []).push(point);
+    for(const [code,loc] of Object.entries(STRATA_CURRENT.location_ores)){
+      const system=({Stanton:'S',Pyro:'P',Nyx:'N'})[loc?.system];if(!system||!loc.name)continue;
+      const name=lagrange[code]?'Points de Lagrange '+lagrange[code].sort().join(', '):code==='LAG_OCCUPIED'?'Points de Lagrange occupés':loc.name;
+      for(const group of Object.keys(MINE_METHODS))for(const o of Array.isArray(loc.ores?.[group])?loc.ores[group]:[]){
+        const raw=o.relative_probability,index=raw===null||raw===undefined?null:Number(raw);
+        if(index!==null&&(!Number.isFinite(index)||index<=0||index>100))continue;
+        const key=mineKey(o.ore);if(!mineSites.has(key))mineSites.set(key,[]);
+        mineSites.get(key).push({code,name,system,group,index,confirmed:o.panel_confirmed===true});
+      }
+    }
+  }
+  const sitesForMaterial=r=>mineSites.get(mineKey(r.name))||mineSites.get(mineKey(r.rawOre))||[];
+  const isMineral=r=>oreLexicon.has(String(r.name).trim().toLowerCase())||sitesForMaterial(r).length>0;
+  // Le minimum de la recette reste toujours respecté ; l'objectif ne concerne que les minerais.
+  function wantedQuality(p,r,i){
+    const min=r.quality||0;if(!isMineral(r))return min;
+    return Math.max(min,p.qs?.[i]??p.q??0);
+  }
   function craftMaterialKey(name,unit){return unit+'|'+String(name).trim().toLowerCase();}
   // Stock qualifié : les lots sont consommés virtuellement, sans modifier les quantités enregistrées.
   // Priorité aux recettes les plus exigeantes, puis au lot de plus faible qualité admissible.
-  function plannedRequirements(){
+  function plannedRequirements(items=scopedCraftItems()){
     const lines=[];
-    for(const p of scopedCraftItems()){const b=craftMap.get(p.id);if(!b)continue;
-      for(const r of b.recipe){lines.push({key:craftMaterialKey(r.name,r.unit),name:r.name,unit:r.unit,qty:r.qty*p.qty,quality:r.quality||0});}
+    for(const p of items){const b=craftMap.get(p.id);if(!b)continue;
+      b.recipe.forEach((r,i)=>lines.push({key:craftMaterialKey(r.name,r.unit),name:r.name,unit:r.unit,rawOre:r.rawOre||'',qty:r.qty*p.qty,quality:wantedQuality(p,r,i)}));
     }
     return lines;
   }
-  function allocateCraftStock(){
-    const lines=plannedRequirements(),grouped=new Map();
+  function allocateCraftStock(items=scopedCraftItems()){
+    const lines=plannedRequirements(items),grouped=new Map();
     for(const r of lines){if(!grouped.has(r.key))grouped.set(r.key,[]);grouped.get(r.key).push(r);}
     const result=new Map();
     for(const [key,requirements] of grouped){
       const lots=craftLots.filter(x=>x.key===key).map(x=>({qty:x.qty,quality:x.quality})).sort((a,b)=>a.quality-b.quality);
       let unknown=numCraft(craftStock[key]),done=0,missing=0,unverified=0,unverifiedEligible=0,total=0;
-      const byQuality=new Map();
+      const byQuality=new Map(),tiers=[];
       for(const req of requirements){byQuality.set(req.quality,(byQuality.get(req.quality)||0)+req.qty);total+=req.qty;}
       for(const quality of [...byQuality.keys()].sort((a,b)=>b-a)){
         let remaining=byQuality.get(quality),provided=0;
         for(const lot of lots){if(remaining<=1e-8)break;if(lot.quality<quality)continue;const used=Math.min(remaining,lot.qty);lot.qty-=used;remaining-=used;provided+=used;}
         if(quality===0 && remaining>0){const used=Math.min(unknown,remaining);unknown-=used;remaining-=used;provided+=used;}
         if(quality>0&&remaining>0)unverifiedEligible+=remaining;
-        done+=provided;missing+=remaining;
+        done+=provided;missing+=remaining;tiers.push({quality,need:byQuality.get(quality),provided,missing:Math.max(0,remaining)});
       }
       unverified=Math.min(unknown,unverifiedEligible);
-      result.set(key,{key,total,done,missing:Math.max(0,missing),unverified});
+      result.set(key,{key,total,done,missing:Math.max(0,missing),unverified,tiers,name:requirements[0].name,unit:requirements[0].unit,rawOre:requirements[0].rawOre});
     }
     return result;
   }
   function renderCraftLots(){
     if(!$('craftLotResource'))return;
-    const all=[...new Map(craftEntries.flatMap(b=>b.recipe.filter(r=>r.unit==='cSCU').map(r=>[craftMaterialKey(r.name,r.unit),r.name]))).entries()].sort((a,b)=>a[1].localeCompare(b[1],'fr'));
+    const all=[...new Map(craftEntries.flatMap(b=>b.recipe.map(r=>[craftMaterialKey(r.name,r.unit),r.name]))).entries()].sort((a,b)=>a[1].localeCompare(b[1],'fr'));
     const selected=$('craftLotResource').value;
     $('craftLotResource').innerHTML='<option value="">Choisir un matériau</option>'+all.map(([key,name])=>`<option value="${escape(key)}">${escape(name)}</option>`).join('');
     if(all.some(([key])=>key===selected))$('craftLotResource').value=selected;
-    $('craftLotList').innerHTML=craftLots.length?craftLots.map((l,i)=>`<div class="craft-lot-pill"><span>${escape(all.find(([k])=>k===l.key)?.[1]||l.key)} · ${fmtCraft(l.qty)} cSCU · Q${l.quality}</span><button class="btn compact ghost danger" type="button" data-remove-lot="${i}" aria-label="Retirer ce lot">✕</button></div>`).join(''):'<span class="muted">Aucun lot qualifié renseigné.</span>';
+    $('craftLotList').innerHTML=craftLots.length?craftLots.map((l,i)=>`<div class="craft-lot-pill"><span>${escape(all.find(([k])=>k===l.key)?.[1]||l.key)} · ${fmtCraft(l.qty)} ${escape(l.key.split('|')[0])} · Q${l.quality}</span><button class="btn compact ghost danger" type="button" data-remove-lot="${i}" aria-label="Retirer ce lot">✕</button></div>`).join(''):'<span class="muted">Aucun lot qualifié renseigné.</span>';
   }
 
   function craftRecipeEntries(recipe){
     const arr=Array.isArray(recipe)?recipe:[];
     return arr.map(r=>{
       const mat=String(r.material||'').trim(),item=String(r.item_name||'').trim();
-      if(mat&&Number(r.amount_cscu)>0)return {name:mat,qty:Number(r.amount_cscu),unit:'cSCU',quality:Number(r.min_quality)||null,slot:String(r.slot||''),rawOre:String(r.raw_ore||''),catalyst:!!r.is_catalyst};
-      if(item&&Number(r.item_quantity)>0)return {name:item,qty:Number(r.item_quantity),unit:'unités',quality:null,slot:String(r.slot||''),rawOre:'',catalyst:!!r.is_catalyst};
+      if(mat&&Number(r.amount_cscu)>0)return {name:mat,qty:Number(r.amount_cscu),unit:'cSCU',quality:Number(r.min_quality)>1?Number(r.min_quality):null,slot:String(r.slot||''),rawOre:String(r.raw_ore||''),catalyst:!!r.is_catalyst};
+      if(item&&Number(r.item_quantity)>0)return {name:item,qty:Number(r.item_quantity),unit:'unités',quality:Number(r.min_quality)>1?Number(r.min_quality):null,slot:String(r.slot||''),rawOre:'',catalyst:!!r.is_catalyst};
       return null;
     }).filter(Boolean);
   }
@@ -752,7 +793,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     return craftEntries.filter(b=>{
       if(cat!=='all'&&b.category!==cat)return false;
       if(!q)return true;
-      return [b.name,b.manufacturer,b.category,...b.recipe.flatMap(r=>[r.name,r.rawOre]),...b.sources.map(s=>String(s.mission||s.name||s.contract||''))].some(v=>v.toLocaleLowerCase('fr').includes(q));
+      return [b.name,b.manufacturer,b.category,...b.recipe.flatMap(r=>[r.name,r.rawOre]),...b.sources.flatMap(s=>[String(s.mission||s.name||s.contract||''),missionInfo(s)?.title||'',missionInfo(s)?.giver||'',missionInfo(s)?.system||''])].some(v=>v.toLocaleLowerCase('fr').includes(q));
     });
   }
   function craftTime(t){if(!t)return '';if(t<60)return `${Math.round(t)} s`;return t>=3600?`${Math.floor(t/3600)} h ${Math.round(t%3600/60)} min`:`${Math.round(t/60)} min`;}
@@ -764,14 +805,94 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     $('craftMore').classList.toggle('is-hidden',arr.length<=craftShown);
     renderCraftDetail();renderCraftPlan();renderCraftNeeds();
   }
+  // Detailed blueprint acquisition: only use source-backed facts (never infer a giver/region).
+  // Forge sometimes exposes an internal mission/pool name, not the mobiGlas contract title.
+  let missionSourceEntries=new Map(),missionSourcesLoading=null,missionSourcesLoaded=false,missionSourcesMeta={};
+  function missionNorm(v){return String(v||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
+  function missionRawName(s){return String(s?.mission||s?.contract||s?.name||s?.mission_name||'').trim();}
+  function missionInfo(s){
+    const raw=missionRawName(s);
+    const verified=missionSourceEntries.get(missionNorm(raw))||null;
+    if(!verified)return null;
+    const patch=String($('craftPatchLabel')?.textContent||'').match(/\d+\.\d+(?:\.\d+)?/)?.[0]||'';
+    const verifiedPatch=String(verified.verified_patch||missionSourcesMeta.patch||'');
+    return {...verified,patchMatch:!patch||!verifiedPatch||patch===verifiedPatch};
+  }
+  function missionChanceText(s){
+    if(s?.probability===null||s?.probability===undefined)return '';
+    const chance=Number(s.probability);
+    return Number.isFinite(chance)&&chance>0&&chance<=100?fmtCraft(chance)+' % de chance pour ce blueprint (selon Forge)':'';
+  }
   function craftSourceLabel(s){
     if(s.type==='DEFAULT')return 'Blueprint disponible par défaut';
-    const m=String(s.mission||s.contract||s.name||s.mission_name||'').trim();
-    const contractor=String(s.contractor||s.faction||s.giver||'').trim();
-    const location=String(s.location||s.system||'').trim();
-    const chance=Number(s.probability);
-    const probability=s.probability!==null&&s.probability!==undefined&&Number.isFinite(chance)&&chance>0?` · ${fmtCraft(chance)} % de chance`:'';
-    return ([m,contractor&&contractor!==m?contractor:'',location].filter(Boolean).join(' · ')||'Source non précisée')+probability;
+    const raw=missionRawName(s),info=missionInfo(s);
+    const label=info?.title||raw||'Source de blueprint non précisée';
+    const giver=info?.giver||String(s.contractor||s.faction||s.giver||'').trim();
+    const system=info?.system||String(s.system||s.location||'').trim();
+    const chance=missionChanceText(s);
+    return [label,giver&&giver!==label?giver:'',system,chance].filter(Boolean).join(' · ');
+  }
+  function missionField(label,val,fallback='Non renseigné par les sources disponibles'){
+    return `<div class="zt-mission-field"><dt>${escape(label)}</dt><dd>${val?escape(String(val)):`<span class="zt-mission-unknown">${escape(fallback)}</span>`}</dd></div>`;
+  }
+  function missionSafeHref(url){
+    try{const u=new URL(url);return u.protocol==='https:'&&['api.star-citizen.wiki','verse-base.com','sc-datahub.com'].includes(u.hostname)?u.href:'';}
+    catch(e){return '';}
+  }
+  function craftMissionCard(s){
+    if(s.type==='DEFAULT')return '<li class="zt-mission-card"><strong>Blueprint disponible par défaut</strong><p class="muted">Aucun contrat à débloquer selon Forge.</p></li>';
+    const raw=missionRawName(s),info=missionInfo(s);
+    const name=info?.title||raw||'Mission non identifiée';
+    const org=info?.giver||String(s.contractor||s.faction||s.giver||'').trim();
+    const system=info?.system||String(s.system||'').trim();
+    const zone=info?.region||String(s.location||'').trim();
+    const sourceKnown=Boolean(info),chance=missionChanceText(s);
+    const patchWarning=info&&!info.patchMatch;
+    const giverType=info?.giver_type?` (${escape(info.giver_type)})`:'';
+    const contact=info?.contact?`${info.contact}${info.contact_role?' — '+info.contact_role:''}`:'';
+    const rank=info?.rank?`${info.rank}${Number.isFinite(info.reputation_points)?' · '+fmt(info.reputation_points)+' réputation':''}`:'';
+    const pre=Array.isArray(info?.preconditions)?info.preconditions.filter(Boolean):[];
+    const href=missionSafeHref(info?.link);
+    const fallbackLink='https://api.star-citizen.wiki/missions';
+    return `<li class="zt-mission-card ${sourceKnown?'zt-mission-confirmed':'zt-mission-incomplete'}">
+      <div class="zt-mission-head"><div><span class="zt-mission-eyebrow">${sourceKnown?'CONTRAT IDENTIFIÉ':'SOURCE À COMPLÉTER'}</span><h5>${escape(name)}</h5>${raw&&missionNorm(raw)!==missionNorm(name)?`<p class="zt-mission-technical">Nom technique Forge : ${escape(raw)}</p>`:''}</div>${chance?`<span class="zt-mission-chance">${escape(chance)}</span>`:''}</div>
+      <dl class="zt-mission-facts">${missionField('Type de contrat',info?.category)}${missionField('Qui donne la mission',org)}${missionField('Système',system)}${missionField('Zone d’apparition',zone,'Zone non localisée : ne pas supposer une apparition système entier')}${missionField('Réputation minimale',rank,'Seuil non documenté')}${missionField('Contact dans le briefing',contact,'Aucun PNJ spécifique confirmé')}</dl>
+      ${giverType?`<p class="zt-mission-caption">Source du contrat : ${escape(org)}${giverType}.</p>`:''}
+      ${info?.how_to_find?`<div class="zt-mission-steps"><strong>Comment la trouver dans le jeu</strong><p>${escape(info.how_to_find)}</p></div>`:
+        `<div class="zt-mission-steps"><strong>Comment la trouver</strong><p>Informations insuffisantes pour indiquer un chemin mobiGlas fiable. Consulter une fiche de mission avant de se déplacer.</p></div>`}
+      ${info?.appearance?`<p class="zt-mission-warning">${escape(info.appearance)}</p>`:''}
+      ${pre.length?`<div class="zt-mission-more"><strong>Conditions / chaîne :</strong><ul>${pre.map(x=>`<li>${escape(x)}</li>`).join('')}</ul></div>`:''}
+      ${info?.requirements?`<p class="zt-mission-more"><strong>Équipement :</strong> ${escape(info.requirements)}</p>`:''}
+      ${info?.reward_note?`<p class="zt-mission-more"><strong>Récompenses :</strong> ${escape(info.reward_note)}</p>`:''}
+      ${patchWarning?`<p class="zt-mission-warning">Détails documentés pour le patch ${escape(info.verified_patch||'inconnu')} ; ta version Forge est différente. Vérification en jeu nécessaire.</p>`:''}
+      <p class="zt-mission-caption">${sourceKnown?'Fiche documentaire · '+escape(info.evidence||'source complémentaire')+' · disponibilité du contrat non garantie en temps réel.':'Les données Forge ne donnent pas le nom de l’organisation ou le lieu exact pour cette source.'}</p>
+      <div class="zt-mission-actions"><a target="_blank" rel="noopener noreferrer" href="${escape(href||fallbackLink)}">${href?'Voir la fiche de mission':'Consulter le catalogue de missions'} ↗</a></div>
+    </li>`;
+  }
+  async function loadMissionSources(){
+    if(missionSourcesLoading)return missionSourcesLoading;
+    if(missionSourcesLoaded)return;
+    missionSourcesLoading=(async()=>{
+      try{
+        const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),6500);
+        let response;try{response=await fetch('./mission_sources.json',{cache:'no-store',signal:ctrl.signal});}finally{clearTimeout(timer);}
+        if(!response.ok)throw Error('HTTP '+response.status);
+        const doc=await response.json();
+        if(!doc||typeof doc!=='object'||!doc.missions||typeof doc.missions!=='object'||!Object.values(doc.missions).some(e=>e&&e.title))throw Error('Catalogue de missions non validé');
+        const next=new Map();
+        for(const entry of Object.values(doc.missions)){
+          if(!entry||typeof entry.title!=='string'||entry.title.length>180)continue;
+          const labels=[entry.title,...(Array.isArray(entry.aliases)?entry.aliases:[])];
+          for(const label of labels){const key=missionNorm(label);if(key&&!next.has(key))next.set(key,entry);}
+        }
+        missionSourceEntries=next;missionSourcesMeta=doc.meta||{};missionSourcesLoaded=true;
+        if(craftReady){renderCraftDetail();renderProcurement();}
+      }catch(err){
+        // Not a reason to break the blueprint catalog. The raw Forge sources stay visible.
+        missionSourcesLoaded=false;
+      }
+    })();
+    try{await missionSourcesLoading;}finally{missionSourcesLoading=null;}
   }
   function craftMaterialAction(name){
     const n=String(name||'').toLowerCase().trim(),actions=[];
@@ -795,7 +916,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   function renderCraftDetail(){
     const b=craftMap.get(craftSelected);
     if(!b){$('craftDetail').innerHTML='<p class="muted">Sélectionne un blueprint dans la liste.</p>';return;}
-    const sourceText=b.sources.length?`<ul class="craft-sources">${b.sources.map(s=>`<li>${escape(craftSourceLabel(s))}</li>`).join('')}</ul>`:
+    const sourceText=b.sources.length?`<ul class="craft-sources zt-mission-list">${b.sources.map(craftMissionCard).join('')}</ul>`:
       `<p class="muted">${b.obtainable?'Aucune mission précise documentée dans ce catalogue.':'Aucun moyen d’obtention indiqué pour ce blueprint.'}</p>`;
     const slots=b.recipe.map((r,i)=>{
       const q=craftQualityInput.get(craftQualityKey(b.id,i));
@@ -811,11 +932,11 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
       <h4 class="craft-detail-title">Recette et qualités</h4>
       ${slots?`<div class="craft-slot-table">${slots}</div>`:'<p class="muted">Recette non renseignée dans cet export.</p>'}
       <p class="craft-quality-summary" id="craftQualitySummary">${escape(craftQualitySummary(b))}</p>
-      <p class="muted" style="font-size:12px">Les qualités indiquées servent à vérifier les seuils de la recette, pas à prédire des statistiques d’objet non documentées. Les lots de ressources se gèrent dans le Plan de fabrication.</p>
+      <p class="muted" style="font-size:12px">Les qualités indiquées sont reprises dans la liste de ressources ; elles ne servent pas à prédire des statistiques d’objet non documentées. Les lots de ressources se gèrent dans le Plan de fabrication.</p>
       ${links?`<div class="craft-link-actions">${links}</div>`:''}
       <h4 class="craft-detail-title">Missions et obtention du blueprint</h4>${sourceText}
       ${setHtml}
-      ${b.recipe.length?`<div class="craft-add-row"><div class="field"><label class="field-label" for="craftAddQty">Exemplaires</label><input type="number" min="1" max="9999" step="1" value="1" id="craftAddQty"/></div><button class="btn primary" id="craftAdd" type="button">Ajouter au plan</button></div>`:''}`;
+      ${b.recipe.length?`<div class="craft-add-row"><div class="field"><label class="field-label" for="craftAddQty">Exemplaires</label><input type="number" min="1" max="9999" step="1" value="1" id="craftAddQty"/></div><button class="btn primary" id="craftAddList" type="button">Créer ma liste</button><button class="btn" id="craftAdd" type="button">Ajouter au plan</button></div>`:''}`;
     updateCraftThumb();
   }
   function saveCraftPlan(){
@@ -830,10 +951,10 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     const totals=new Map();
     for(const p of scopedCraftItems()){
       const b=craftMap.get(p.id);if(!b)continue;
-      for(const r of b.recipe){
+      for(const [i,r] of b.recipe.entries()){
         const key=craftMaterialKey(r.name,r.unit),target=r.qty*p.qty;
         if(!totals.has(key))totals.set(key,{key,name:r.name,unit:r.unit,target:0,quality:0,origin:craftMaterialClass(r.name),rawOre:r.rawOre||''});
-        const e=totals.get(key);e.target+=target;e.quality=Math.max(e.quality,r.quality||0);if(!e.rawOre&&r.rawOre)e.rawOre=r.rawOre;
+        const e=totals.get(key);e.target+=target;e.quality=Math.max(e.quality,wantedQuality(p,r,i));if(!e.rawOre&&r.rawOre)e.rawOre=r.rawOre;
       }
     }
     return [...totals.values()].sort((a,b)=>a.origin.localeCompare(b.origin)||a.name.localeCompare(b.name,'fr'));
@@ -863,6 +984,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     const needs=needTotals();$('craftTotal').textContent=`${needs.length} ressource${needs.length>1?'s':''}`;syncCraftScope();
     const html=needHtml(needs);$('craftNeeds').innerHTML=html;$('craftNeedsShared').innerHTML=html;
     renderProcurement(needs);
+    renderAutoList();
   }
 
   // Planning multiple craft projects; no predicted dismantling yields.
@@ -914,7 +1036,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     return null;
   }
   function inferredMethod(need){
-    if(oreForRequirement(need))return 'mining';
+    if(oreForRequirement(need)||sitesForMaterial(need).length)return 'mining';
     if(salvageLexicon.has(String(need.name).trim().toLowerCase()))return 'salvage';
     return 'unknown';
   }
@@ -956,7 +1078,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
       const a=allocations.get(need.key)||{total:need.target,done:0,missing:need.target,unverified:0};
       const method=methodForNeed(need),ore=oreForRequirement(need);
       const info=procTracking[plannerKey(need.key)]||{};
-      return {...need,method,detected:inferredMethod(need),ore,sites:method==='mining'?destinationsFor(ore):[],refinery:method==='mining'?refineryFor(ore):null,
+      return {...need,method,detected:inferredMethod(need),ore,sites:method==='mining'?(ore?destinationsFor(ore):sitesForMaterial(need).filter(s=>procSystem==='all'||s.system===procSystem).sort((x,y)=>(y.index??0)-(x.index??0)).slice(0,3).map(s=>({system:s.system,name:s.name,abundance:s.index,confirmed:s.confirmed,group:s.group}))):[],refinery:method==='mining'?refineryFor(ore):null,
         candidates:method==='dismantle'||method==='unknown'?dismantleCandidates(need.name):[],...a,
         owner:String(info.owner||'').slice(0,60),tracked:Number.isFinite(Number(info.tracked))?Math.max(0,Math.min(1e8,Number(info.tracked))):0};
     }).filter(r=>r.missing>1e-8).sort((a,b)=>a.method.localeCompare(b.method)||a.name.localeCompare(b.name,'fr'));
@@ -964,9 +1086,9 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   const methodLabels={mining:'À miner / raffiner',salvage:'À salvager',dismantle:'À démonter (à confirmer)',unknown:'Autres / à identifier'};
   function locationInfo(row){
     if(row.method==='mining'){
-      if(!row.ore)return 'Matière brute non identifiée : lieu et méthode à vérifier.';
+      if(!row.ore&&!sitesForMaterial(row).length)return 'Matière brute non identifiée : lieu et méthode à vérifier.';
       if(!STRATA_VERIFIED)return 'Carte de minage indisponible : Strata non chargé ou non validé.';
-      const places=row.sites.map(x=>`${x.name} (${SYSTEMS[x.system]}, abondance relative ${fmtCraft(x.abundance)} %${x.confirmed?' · confirmée':' · communautaire'})`);
+      const places=row.sites.map(x=>`${x.name} (${SYSTEMS[x.system]}, ${x.group?MINE_METHODS[x.group].toLowerCase()+', ':''}${x.abundance===null?'abondance non chiffrée':'abondance relative '+fmtCraft(x.abundance)+' %'}${x.confirmed?' · confirmée':' · communautaire'})`);
       const refinery=row.refinery?` · Bonus de station ${stationLabel(row.refinery)} : ${signed(row.refinery.bonus)}`:'';
       return places.length?`Sites : ${places.join(' ; ')}${refinery}`:`Aucun emplacement renseigné pour ${procSystem==='all'?'les systèmes connus':SYSTEMS[procSystem]}.`;
     }
@@ -984,7 +1106,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     if(!craftReady){$('ztProcSummary').innerHTML='';$('ztProcPrereq').innerHTML='';$('ztProcRoute').innerHTML='';panel.innerHTML='<p class="muted">Catalogue Forge non disponible : plan sauvegardé, calcul des courses impossible.</p>';return;}
     const rows=procurementRows(needs);
     const missions=scopedCraftItems().map(p=>({item:craftMap.get(p.id),quantity:p.qty,name:p.name||p.id})).filter(x=>x.item&&x.item.sources.length);
-    $('ztProcPrereq').innerHTML=missions.length?`<div class="zt-proc-recap"><strong>Blueprints et missions à vérifier</strong><ul>${missions.slice(0,12).map(x=>`<li>${escape(x.item.name)} — ${escape(x.item.sources.slice(0,2).map(craftSourceLabel).join(' / '))}</li>`).join('')}</ul><small>Présence dans le catalogue ≠ blueprint déjà débloqué sur ton compte.</small></div>`:'';
+    $('ztProcPrereq').innerHTML=missions.length?`<div class="zt-proc-recap"><strong>Blueprints et contrats à débloquer</strong><ul>${missions.slice(0,12).map(x=>`<li><strong>${escape(x.item.name)}</strong> — ${escape(x.item.sources.slice(0,2).map(craftSourceLabel).join(' / '))}${x.item.sources.some(s=>missionInfo(s)?.how_to_find)?`<small>Accès : ${escape(x.item.sources.map(s=>missionInfo(s)?.how_to_find).filter(Boolean).join(' / '))}</small>`:''}</li>`).join('')}</ul><small>Contrat non garanti visible à tout moment. Ouvre la fiche du blueprint pour consulter les conditions et les zones documentées.</small></div>`:'';
     // Coverage is an operational grouping only, not a geographic shortest-route claim.
     const overlaps=new Map();
     for(const r of rows.filter(x=>x.method==='mining'))for(const z of r.sites){
@@ -1037,7 +1159,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
       const items=rows.filter(x=>x.method===method);if(!items.length)continue;
       lines.push('','— '+methodLabels[method].toUpperCase()+' —');
       for(const x of items){lines.push(`• ${x.name} : ${fmtCraft(x.missing)} ${x.unit}${x.quality?' · Q min '+x.quality:''}${x.owner?' · '+x.owner:''} (suivi : ${fmtCraft(x.tracked)})`);
-        if(x.method==='mining'&&x.sites.length)lines.push('  '+x.sites.map(z=>`${z.name} ${fmtCraft(z.abundance)}% (rel.)`).join(' / '));
+        if(x.method==='mining'&&x.sites.length)lines.push('  '+x.sites.map(z=>z.name+(z.abundance===null?'':` ${fmtCraft(z.abundance)}% (rel.)`)).join(' / '));
       }
     }
     lines.push('','Note : les suivis manuels ne sont pas automatiquement déduits du stock.');
@@ -1050,9 +1172,9 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     const rows=projectExportRows();exportCSV('Z-Team_Craft_Courses.csv',[
       ['Projet','Méthode','Ressource','Unité','Besoin total','Stock compatible','Reste','Qualité minimum','Destinations vérifiées ou indicatives','Responsable','Suivi récolté','Précaution'],
       ...rows.map(x=>[craftScope==='all'?'Tous les projets':craftProjects.find(p=>p.id===activeProjectId)?.name||'',methodLabels[x.method],x.name,x.unit,x.total,x.done,x.missing,x.quality,
-        x.sites.map(z=>`${z.name} (${SYSTEMS[z.system]} : ${z.abundance}% relatif)`).join(' / '),x.owner,x.tracked,x.method==='dismantle'?'Rendement non vérifié':x.method==='unknown'?'Origine non identifiée':'Données communautaires'])]);
+        x.sites.map(z=>`${z.name} (${SYSTEMS[z.system]}${z.abundance===null?'':` : ${z.abundance}% relatif`})`).join(' / '),x.owner,x.tracked,x.method==='dismantle'?'Rendement non vérifié':x.method==='unknown'?'Origine non identifiée':'Données communautaires'])]);
   });
-  function sharePayload(){return {format:'ZTeamProject',version:1,name:craftProjects.find(p=>p.id===activeProjectId)?.name||'Projet',items:craftPlan.map(p=>({id:p.id,qty:p.qty,name:p.name||''}))};}
+  function sharePayload(){return {format:'ZTeamProject',version:1,name:craftProjects.find(p=>p.id===activeProjectId)?.name||'Projet',items:craftPlan.map(p=>({id:p.id,qty:p.qty,name:p.name||'',...cleanQuality(p)}))};}
   function encodeProject(payload){const bytes=new TextEncoder().encode(JSON.stringify(payload));let text='';for(const b of bytes)text+=String.fromCharCode(b);return btoa(text).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
   function decodeProject(raw){if(raw.length>16000)throw Error('Lien trop long');const value=atob(raw.replace(/-/g,'+').replace(/_/g,'/'));const bytes=Uint8Array.from(value,c=>c.charCodeAt(0));const data=JSON.parse(new TextDecoder().decode(bytes));
     if(data.format!=='ZTeamProject'||data.version!==1||!Array.isArray(data.items)||data.items.length>250)throw Error('Format invalide');
@@ -1076,7 +1198,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     enterDivision('crafting');loadCraftCatalog();$('craftQuery')?.focus();
   });
   $('ztStartPlanner').addEventListener('click',()=>{
-    enterDivision('crafting');loadCraftCatalog();$('ztProjectsPanel').scrollIntoView({behavior:'smooth',block:'start'});
+    enterDivision('crafting','autolist');
   });
   $('ztGoPlanner').addEventListener('click',()=>{
     $('ztProcurementPanel').scrollIntoView({behavior:'smooth',block:'start'});
@@ -1163,7 +1285,13 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     const key=craftQualityKey(b.id,i);
     if(inp.value===''){craftQualityInput.delete(key);}else if(!Number.isInteger(q)||q<0||q>1000){toast('Qualité comprise entre 0 et 1000.');inp.value='';craftQualityInput.delete(key);}else craftQualityInput.set(key,q);
     $('craftQualitySummary').textContent=craftQualitySummary(b);
+    const planned=craftPlan.find(p=>p.id===b.id);
+    if(planned){applySlotQualities(planned,b);renderCraftPlan();renderCraftNeeds();}
   });
+  function applySlotQualities(p,b){
+    const qs={};b.recipe.forEach((r,i)=>{const q=craftQualityInput.get(craftQualityKey(b.id,i));if(validQ(q))qs[i]=q;});
+    if(Object.keys(qs).length)p.qs=qs;else delete p.qs;
+  }
   $('craftDetail').addEventListener('click',e=>{
     const ore=e.target.closest('[data-open-ore]');if(ore){enterDivision('mining');$('prospectOre').value=ore.dataset.openOre;renderProspect();return;}
     if(e.target.closest('[data-open-salvage]')){enterDivision('salvage');return;}
@@ -1172,13 +1300,16 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
       let added=0;for(const name of set.pieces){const b=craftMap.get('armor_pieces|'+name);if(!b)continue;const p=craftPlan.find(x=>x.id===b.id);if(p)p.qty=Math.min(9999,p.qty+1);else craftPlan.push({id:b.id,name:b.name,qty:1});added++;}
       renderCraftPlan();renderCraftNeeds();toast(added+' pièce(s) ajoutée(s)');return;
     }
-    if(!e.target.closest('#craftAdd'))return;
+    const toList=e.target.closest('#craftAddList');
+    if(!toList&&!e.target.closest('#craftAdd'))return;
     const b=craftMap.get(craftSelected),n=Number($('craftAddQty')?.value);
     if(!b||!Number.isInteger(n)||n<1||n>9999){toast('Quantité invalide');return;}
     const current=craftPlan.find(p=>p.id===b.id);
     if(current)current.qty=Math.min(9999,current.qty+n);
     else craftPlan.push({id:b.id,name:b.name,qty:n});
+    if(b.recipe.some((r,i)=>craftQualityInput.has(craftQualityKey(b.id,i))))applySlotQualities(craftPlan.find(p=>p.id===b.id),b);
     renderCraftPlan();renderCraftNeeds();toast('Blueprint ajouté au plan');
+    if(toList)chooseView('autolist');
   });
   $('craftLotForm').addEventListener('submit',e=>{
     e.preventDefault();const key=$('craftLotResource').value,qty=Number($('craftLotQty').value),quality=Number($('craftLotQuality').value);
@@ -1212,7 +1343,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   if($('craftSync'))$('craftSync').addEventListener('click',()=>loadCraftCatalog(true));
   $('craftExportJSON').addEventListener('click',()=>{
     if(!craftPlan.length){toast('Ajoute un blueprint au plan avant le partage.');return;}
-    const payload={format:'ZTeamCraftPlan',version:1,items:craftPlan.map(p=>({id:p.id,qty:p.qty,name:p.name||''}))};
+    const payload={format:'ZTeamCraftPlan',version:1,items:craftPlan.map(p=>({id:p.id,qty:p.qty,name:p.name||'',...cleanQuality(p)}))};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='Z-Team_Plan_Fabrication.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   });
@@ -1222,7 +1353,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
       if(file.size>1e6)throw Error('Fichier trop volumineux');
       const data=JSON.parse(await file.text());if(data.format!=='ZTeamCraftPlan'||data.version!==1||!Array.isArray(data.items))throw Error('Format de plan non reconnu');
       if(data.items.length>250)throw Error('Plan trop volumineux');
-      const newItems=[];for(const p of data.items){if(!p||typeof p.id!=='string'||!Number.isInteger(p.qty)||p.qty<1||p.qty>9999)throw Error('Ligne de plan invalide');if(newItems.some(x=>x.id===p.id))continue;newItems.push({id:p.id,qty:p.qty,name:String(p.name||p.id).slice(0,150)});}
+      const newItems=[];for(const p of data.items){if(!p||typeof p.id!=='string'||!Number.isInteger(p.qty)||p.qty<1||p.qty>9999)throw Error('Ligne de plan invalide');if(newItems.some(x=>x.id===p.id))continue;newItems.push({id:p.id,qty:p.qty,name:String(p.name||p.id).slice(0,150),...cleanQuality(p)});}
       craftPlan=newItems;renderCraftPlan();renderCraftNeeds();toast('Plan chargé : '+newItems.length+' blueprint(s)');
     }catch(err){toast('Import refusé : '+String(err.message||err));}finally{e.target.value='';}
   });
@@ -1233,6 +1364,166 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     rows.push([]);rows.push(['TOTALS CONSOLIDÉS (par matériau)','','','','','','','']);
     for(const x of needTotals()){const a=alloc.get(x.key);rows.push(['TOTAL','',x.name,x.target,x.unit,a?.done||0,a?.missing??x.target,x.origin]);}
     exportCSV('Z-Team_Plan_Fabrication.csv',rows);
+  });
+  // ===== Liste automatique : blueprint + quantité + qualité visée → quoi récupérer, où et comment =====
+  let autoProgress=safeLocal.get('autoProgressV17',{});
+  if(!autoProgress||typeof autoProgress!=='object'||Array.isArray(autoProgress))autoProgress={};
+  const autoKey=row=>`${activeProjectId}|${row.key}|${row.quality}`;
+  const autoGot=row=>{const n=Number(autoProgress[autoKey(row)]);return Number.isFinite(n)&&n>0?Math.min(n,row.missing):0;};
+  const round6=n=>Math.round(n*1e6)/1e6;
+  const autoUnit=(n,unit)=>unit==='unités'&&n<2?'unité':unit;
+  const autoLabel=name=>ORES.find(o=>mineKey(o.name)===mineKey(name)||mineKey(o.alias)===mineKey(name))?.name||name;
+  // Une ligne par matériau ET par qualité, stock compatible déjà déduit.
+  function autoRows(){
+    const rows=[];
+    for(const a of allocateCraftStock(craftPlan).values())for(const t of a.tiers){
+      const base={key:a.key,name:a.name,unit:a.unit,rawOre:a.rawOre,label:autoLabel(a.name),quality:t.quality,need:round6(t.need),stock:round6(t.provided),missing:round6(t.missing)};
+      const all=sitesForMaterial(base);
+      rows.push({...base,all,sites:all.filter(s=>procSystem==='all'||s.system===procSystem),
+        method:isMineral(base)?'mining':salvageLexicon.has(String(a.name).trim().toLowerCase())?'salvage':'unknown'});
+    }
+    return rows;
+  }
+  // Regroupe les minerais sur le moins d'arrêts possible. Un arrêt n'est retenu pour un minerai
+  // que s'il y est au moins moitié aussi abondant que dans son meilleur lieu.
+  function autoStops(rows){
+    let left=rows.filter(r=>r.method==='mining'&&r.missing>1e-8&&r.sites.length);
+    const stops=[],used=new Set();
+    while(left.length){
+      const places=new Map();
+      for(const r of left){
+        const best=Math.max(...r.sites.map(s=>s.index??0));
+        const seen=new Set();
+        for(const s of [...r.sites].sort((a,b)=>(b.index??0)-(a.index??0))){
+          const id=s.system+'|'+s.name;if(seen.has(id))continue;seen.add(id);
+          const ratio=best>0?(s.index??0)/best:1;if(ratio<.5)continue;
+          if(!places.has(id))places.set(id,{system:s.system,name:s.name,score:used.has(s.system)?.25:0,rows:[]});
+          const place=places.get(id);place.score+=ratio;place.rows.push({row:r,site:s});
+        }
+      }
+      const pick=[...places.values()].sort((a,b)=>b.score-a.score||'SPN'.indexOf(a.system)-'SPN'.indexOf(b.system)||a.name.localeCompare(b.name,'fr'))[0];
+      used.add(pick.system);stops.push(pick);
+      const taken=new Set(pick.rows.map(x=>x.row));left=left.filter(r=>!taken.has(r));
+    }
+    const order=[...used];
+    return stops.sort((a,b)=>order.indexOf(a.system)-order.indexOf(b.system));
+  }
+  function autoRefinery(row,system){
+    const ore=oreForRequirement(row);if(!ore||!STRATA_VERIFIED)return null;
+    const best=bonusRows(ore.id);
+    return best.find(x=>x.system===system)||best[0]||null;
+  }
+  const autoQ=q=>q>0?'Q'+q+' minimum':'Qualité libre';
+  function autoRowHTML(row,site){
+    const got=autoGot(row),rest=Math.max(0,row.missing-got),done=rest<=1e-8,ref=site?.group==='ship'?autoRefinery(row,site.system):null;
+    const seen=new Set(site?[site.system+'|'+site.name]:[]);
+    const others=site?[...row.sites].sort((a,b)=>(b.index??0)-(a.index??0)).filter(s=>{const id=s.system+'|'+s.name;if(seen.has(id))return false;seen.add(id);return true;}).slice(0,3):[];
+    const facts=[site?MINE_METHODS[site.group]:'',site&&site.index!==null?`${fmtCraft(site.index)} % des gisements du lieu`:'',ref?`Raffinage : ${stationLabel(ref)} (${signed(ref.bonus)})`:''].filter(Boolean);
+    return `<div class="al-row ${done?'al-done':''}"><div class="al-what"><strong>${escape(row.label)}</strong><span class="al-q ${row.quality?'al-q-set':''}">${autoQ(row.quality)}</span>
+        ${facts.length?`<small>${facts.map(escape).join(' · ')}</small>`:''}${others.length?`<small>Sinon : ${others.map(s=>escape(s.name+' ('+SYSTEMS[s.system]+')')).join(', ')}</small>`:''}${row.stock>1e-8?`<small>${fmtCraft(row.stock)} ${escape(row.unit)} déjà en stock</small>`:''}</div>
+      <div class="al-amount"><b>${fmtCraft(done?row.missing:rest)}</b> ${escape(autoUnit(done?row.missing:rest,row.unit))}<small>${done?'récolté':got>0?`sur ${fmtCraft(row.missing)}`:'à récupérer'}</small></div>
+      <div class="al-track"><label>Récolté<input type="number" min="0" step="any" inputmode="decimal" value="${got||''}" placeholder="0" data-al-got="${escape(autoKey(row))}" data-al-max="${row.missing}" aria-label="Quantité récoltée de ${escape(row.label)}"/></label><button class="btn compact ${done?'ghost':''}" type="button" data-al-all="${escape(autoKey(row))}" data-al-max="${done?0:row.missing}">${done?'Annuler':'Tout récolté'}</button></div></div>`;
+  }
+  function autoPlanHTML(){
+    return craftPlan.map(p=>{
+      const b=craftMap.get(p.id);
+      if(!b)return `<div class="al-bp"><div class="al-bp-name"><strong>${escape(p.name||p.id)}</strong><small>Blueprint absent du catalogue actuel</small></div><button class="btn compact ghost danger" type="button" data-al-remove="${escape(p.id)}">Retirer</button></div>`;
+      const src=b.sources.find(s=>s.type==='DEFAULT')||b.sources[0];
+      const slots=b.recipe.map((r,i)=>isMineral(r)?`<label>${escape(autoLabel(r.name))}${r.slot?` <small>${escape(r.slot)}</small>`:''}<input type="number" min="${r.quality||0}" max="1000" step="1" value="${p.qs?.[i]??''}" placeholder="${Math.max(r.quality||0,p.q||0)||'libre'}" data-al-slot="${i}" data-al-id="${escape(p.id)}"/></label>`:'').join('');
+      return `<div class="al-bp"><div class="al-bp-name"><strong>${escape(b.name)}</strong><small>${escape(b.category)}${src?' · Obtention : '+escape(craftSourceLabel(src)):b.obtainable?'':' · Obtention non confirmée'}</small></div>
+        <label>Quantité<input type="number" min="1" max="9999" step="1" value="${p.qty}" data-al-qty="${escape(p.id)}"/></label>
+        <label>Qualité visée<input type="number" min="0" max="1000" step="1" value="${p.q??''}" placeholder="Minimum" data-al-q="${escape(p.id)}"/></label>
+        <button class="btn compact ghost danger" type="button" data-al-remove="${escape(p.id)}" aria-label="Retirer ${escape(b.name)}">Retirer</button>
+        ${slots?`<details ${autoOpen.has(p.id)?'open':''} data-al-details="${escape(p.id)}"><summary>Qualité par ingrédient</summary><div class="al-slots">${slots}</div></details>`:''}</div>`;
+    }).join('');
+  }
+  const autoOpen=new Set();
+  function renderAutoList(){
+    const out=$('alResult');if(!out)return;
+    const project=craftProjects.find(p=>p.id===activeProjectId);
+    $('alProject').textContent=project?.name||'';$('alSystem').value=procSystem;
+    // Ne pas remplacer un champ en cours de saisie.
+    const active=document.activeElement,keep=active?.closest?.('#alPlan')?['data-al-qty','data-al-q','data-al-slot','data-al-id'].filter(k=>active.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(active.getAttribute(k))}"]`).join(''):'';
+    $('alPlan').innerHTML=craftReady?autoPlanHTML():'';
+    if(keep)$('alPlan').querySelector(keep)?.focus();
+    $('alActions').classList.toggle('is-hidden',!craftPlan.length||!craftReady);
+    if(!craftReady){out.innerHTML='<p class="muted">Chargement des blueprints…</p>';return;}
+    if(!craftPlan.length){out.innerHTML='<p class="muted">Cherche un blueprint ci-dessus : la liste des ressources apparaît ici.</p>';return;}
+    const rows=autoRows(),stops=autoStops(rows),todo=rows.filter(r=>r.missing>1e-8);
+    const finished=todo.filter(r=>r.missing-autoGot(r)<=1e-8).length,time=craftPlan.reduce((n,p)=>n+(craftMap.get(p.id)?.time||0)*p.qty,0);
+    const covered=rows.filter(r=>r.missing<=1e-8),absent=todo.filter(r=>r.method==='mining'&&!r.sites.length),salvage=todo.filter(r=>r.method==='salvage'),other=todo.filter(r=>r.method==='unknown');
+    const block=(title,sub,body)=>`<section class="al-stop"><header><h3>${title}</h3>${sub?`<span class="muted">${sub}</span>`:''}</header>${body}</section>`;
+    out.innerHTML=`<p class="al-progress"><strong>${finished} / ${todo.length}</strong> ressource${todo.length>1?'s':''} récoltée${todo.length>1?'s':''}${time?` · Fabrication : ${escape(craftTime(time))}`:''}</p>`
+      +(STRATA_VERIFIED?'':'<div class="notice warning">Carte de minage indisponible : les quantités restent justes, mais les lieux ne peuvent pas être proposés.</div>')
+      +stops.map((s,i)=>block(`${i+1}. ${escape(s.name)}`,escape(SYSTEMS[s.system]),s.rows.map(x=>autoRowHTML(x.row,x.site)).join(''))).join('')
+      +(salvage.length?block('Salvage','À récupérer sur des épaves',salvage.map(r=>autoRowHTML(r)).join('')+'<p class="al-note"><button class="btn compact" type="button" data-al-salvage="1">Voir les vaisseaux de salvage</button></p>'):'')
+      +(absent.length?block('Sans lieu connu ici',procSystem==='all'?'Aucun lieu dans les données':'Absent de '+escape(SYSTEMS[procSystem]),absent.map(r=>autoRowHTML(r)+(r.all.length?`<p class="al-note">Présent dans : ${[...new Set(r.all.map(s=>SYSTEMS[s.system]))].map(escape).join(', ')}</p>`:'')).join('')):'')
+      +(other.length?block('Achat, butin ou cueillette','Origine absente des données : à chercher en jeu',other.map(r=>autoRowHTML(r)).join('')):'')
+      +(covered.length?block('Déjà en stock','',`<p class="al-note">${covered.map(r=>escape(`${r.label} ${fmtCraft(r.need)} ${r.unit}`)).join(' · ')}</p>`):'')
+      +'<p class="craft-footnote">100 cSCU = 1 SCU. Les quantités sont en matière raffinée : prévois plus de minerai brut. La qualité dépend de la roche : contrôle-la au scan avant de miner.</p>';
+  }
+  function autoText(){
+    const rows=autoRows(),stops=autoStops(rows),todo=rows.filter(r=>r.missing-autoGot(r)>1e-8),placed=new Set();
+    const line=r=>`• ${r.label} : ${fmtCraft(r.missing-autoGot(r))} ${autoUnit(r.missing-autoGot(r),r.unit)} · ${autoQ(r.quality)}`;
+    const lines=['Z-TEAM · LISTE DE CRAFT',craftPlan.map(p=>`${p.qty} × ${craftMap.get(p.id)?.name||p.name}`).join(', ')];
+    stops.forEach((s,i)=>{const items=s.rows.filter(x=>todo.includes(x.row));if(!items.length)return;lines.push('',`${i+1}. ${s.name} (${SYSTEMS[s.system]})`);
+      for(const x of items){placed.add(x.row);lines.push(line(x.row)+' · '+MINE_METHODS[x.site.group].toLowerCase());}});
+    const rest=todo.filter(r=>!placed.has(r));
+    if(rest.length){lines.push('','Autres');for(const r of rest)lines.push(line(r)+(r.method==='salvage'?' · salvage':''));}
+    return lines.join('\n');
+  }
+  // Format stable et documenté, prévu pour être lu par Passerelle.
+  function autoExport(){
+    const rows=autoRows(),stops=autoStops(rows),where=new Map();
+    stops.forEach((s,i)=>s.rows.forEach(x=>where.set(x.row,{stop:i+1,x})));
+    return {format:'ZTeamCraftList',version:1,exported_at:new Date().toISOString(),patch:$('craftPatchLabel').textContent,
+      project:craftProjects.find(p=>p.id===activeProjectId)?.name||'',
+      blueprints:craftPlan.map(p=>({name:craftMap.get(p.id)?.name||p.name,quantity:p.qty,target_quality:p.q??null})),
+      materials:rows.map(r=>{const w=where.get(r),got=autoGot(r);return {name:r.name,label:r.label,unit:r.unit,min_quality:r.quality,needed:r.need,in_stock:r.stock,collected:got,remaining:round6(Math.max(0,r.missing-got)),
+        method:w?w.x.site.group:r.method,stop:w?.stop??null,location:w?.x.site.name??null,system:w?SYSTEMS[w.x.site.system]:null};})};
+  }
+  function autoSearch(){
+    const q=flatName($('alQuery').value),box=$('alMatches');
+    if(q.length<2||!craftReady){box.innerHTML='';box.classList.add('is-hidden');return;}
+    const hits=craftEntries.filter(b=>b.recipe.length&&flatName(b.name+' '+b.manufacturer).includes(q)).sort((a,b)=>flatName(b.name).startsWith(q)-flatName(a.name).startsWith(q)).slice(0,8);
+    box.classList.remove('is-hidden');
+    box.innerHTML=hits.map(b=>`<button type="button" data-al-add="${escape(b.id)}"><strong>${escape(b.name)}</strong><small>${escape(b.category)}</small></button>`).join('')||'<p class="muted">Aucun blueprint trouvé.</p>';
+  }
+  const autoChanged=()=>{renderCraftPlan();renderCraftNeeds();};
+  $('alQuery').addEventListener('input',autoSearch);
+  $('alQuery').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('alMatches').querySelector('[data-al-add]')?.click();}if(e.key==='Escape'){$('alQuery').value='';autoSearch();}});
+  $('alMatches').addEventListener('click',e=>{
+    const el=e.target.closest('[data-al-add]');if(!el)return;const b=craftMap.get(el.dataset.alAdd);if(!b)return;
+    const cur=craftPlan.find(p=>p.id===b.id);
+    if(cur)cur.qty=Math.min(9999,cur.qty+1);else if(craftPlan.length>=250){toast('Limite de 250 blueprints.');return;}else craftPlan.push({id:b.id,name:b.name,qty:1});
+    $('alQuery').value='';autoSearch();autoChanged();$('alQuery').focus();toast(b.name+' ajouté');
+  });
+  $('alPlan').addEventListener('change',e=>{
+    const el=e.target,id=el.dataset.alQty||el.dataset.alQ||el.dataset.alId,p=craftPlan.find(x=>x.id===id);if(!p)return;
+    const n=Number(el.value),empty=el.value.trim()==='';
+    if(el.dataset.alQty){if(!Number.isInteger(n)||n<1||n>9999)toast('Choisir de 1 à 9999 exemplaires.');else p.qty=n;}
+    else if(!empty&&!validQ(n))toast('Qualité comprise entre 0 et 1000.');
+    else if(el.dataset.alQ){if(empty)delete p.q;else p.q=n;}
+    else{const qs={...(p.qs||{})},i=el.dataset.alSlot;if(empty)delete qs[i];else qs[i]=n;if(Object.keys(qs).length)p.qs=qs;else delete p.qs;
+      if(empty)craftQualityInput.delete(craftQualityKey(p.id,i));else craftQualityInput.set(craftQualityKey(p.id,i),n);}
+    autoChanged();
+  });
+  $('alPlan').addEventListener('toggle',e=>{const id=e.target.dataset?.alDetails;if(id){if(e.target.open)autoOpen.add(id);else autoOpen.delete(id);}},true);
+  $('alPlan').addEventListener('click',e=>{const el=e.target.closest('[data-al-remove]');if(!el)return;craftPlan=craftPlan.filter(p=>p.id!==el.dataset.alRemove);autoChanged();});
+  function autoSetGot(key,n){if(n>0)autoProgress[key]=n;else delete autoProgress[key];safeLocal.set('autoProgressV17',autoProgress);renderAutoList();}
+  $('alResult').addEventListener('change',e=>{const el=e.target.closest('[data-al-got]');if(!el)return;const n=Number(el.value);
+    if(!Number.isFinite(n)||n<0){toast('Quantité invalide.');renderAutoList();return;}autoSetGot(el.dataset.alGot,Math.min(n,Number(el.dataset.alMax)));});
+  $('alResult').addEventListener('click',e=>{const el=e.target.closest('[data-al-all]');if(el){autoSetGot(el.dataset.alAll,Number(el.dataset.alMax));return;}if(e.target.closest('[data-al-salvage]'))enterDivision('salvage');});
+  $('alSystem').addEventListener('change',e=>{procSystem=['all','S','P','N'].includes(e.target.value)?e.target.value:'all';safeLocal.set('procureSystemV154',procSystem);renderCraftNeeds();});
+  $('alCopy').addEventListener('click',()=>procCopy(autoText()));
+  $('alExport').addEventListener('click',()=>{
+    const url=URL.createObjectURL(new Blob([JSON.stringify(autoExport(),null,2)],{type:'application/json'})),a=document.createElement('a');
+    a.href=url;a.download='Z-Team_Liste_Craft.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  });
+  $('alReset').addEventListener('click',()=>{
+    if(!confirm('Remettre à zéro les quantités récoltées de ce projet ?'))return;
+    for(const k of Object.keys(autoProgress))if(k.startsWith(activeProjectId+'|'))delete autoProgress[k];
+    safeLocal.set('autoProgressV17',autoProgress);renderAutoList();
   });
   renderCraftPlan();renderCraftNeeds();
 
@@ -1432,7 +1723,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   }
   updateClock();setInterval(updateClock,1000);
   // Smoke-test hooks for the local audit; no network, no privileged capabilities.
-  window.ZTeamTest={parseRS,getMatches,salvage:()=>({ship:$('salvageShip').value,cargo:$('salvageCargo').textContent,buffer:$('salvageBuffer').textContent,raw:$('salvageShipMaterial').textContent,stations:Array.from($('salvageStationList').children).map(n=>n.textContent)}),catalogCount:()=>ORES.length,calculator:()=>({scu:$('outSCU').textContent,formula:$('outFormula').textContent}),getCollection:()=>collection.map(e=>({name:e.name,target:e.target,have:e.have,unit:e.unit})),getDivision:()=>currentDivision,getScope:()=>craftScope,getNeeds:()=>needTotals(),getAllocations:()=>Object.fromEntries(allocateCraftStock()),getProjects:()=>craftProjects.map(p=>({name:p.name,items:p.items.length})),dismantlePolicy:()=>({patch:DISM_POLICY.patch,rate:DISM_POLICY.estimatedYield,excluded:[...DISM_POLICY.excluded]}),dismantleEval:(name,qty=20)=>dismEval({name,qty,unit:'cSCU'},1),dismantleObservations:()=>dismObservations.map(o=>({...o}))};
+  window.ZTeamTest={parseRS,getMatches,salvage:()=>({ship:$('salvageShip').value,cargo:$('salvageCargo').textContent,buffer:$('salvageBuffer').textContent,raw:$('salvageShipMaterial').textContent,stations:Array.from($('salvageStationList').children).map(n=>n.textContent)}),catalogCount:()=>ORES.length,calculator:()=>({scu:$('outSCU').textContent,formula:$('outFormula').textContent}),getCollection:()=>collection.map(e=>({name:e.name,target:e.target,have:e.have,unit:e.unit})),getDivision:()=>currentDivision,getScope:()=>craftScope,getNeeds:()=>needTotals(),getAllocations:()=>Object.fromEntries(allocateCraftStock()),getProjects:()=>craftProjects.map(p=>({name:p.name,items:p.items.length})),dismantlePolicy:()=>({patch:DISM_POLICY.patch,rate:DISM_POLICY.estimatedYield,excluded:[...DISM_POLICY.excluded]}),dismantleEval:(name,qty=20)=>dismEval({name,qty,unit:'cSCU'},1),dismantleObservations:()=>dismObservations.map(o=>({...o})),missionInfo:(source)=>missionInfo(source),missionCatalogSize:()=>missionSourceEntries.size,missionSourceLabel:(source)=>craftSourceLabel(source)};
 })();
 
 ;

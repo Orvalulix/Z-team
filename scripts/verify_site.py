@@ -18,7 +18,7 @@ assert p.uri and p.uri.startswith('data:image/webp;base64,'),'Logo absent ou rem
 sha=hashlib.sha256(base64.b64decode(p.uri.split(',',1)[1])).hexdigest()
 expected=(base/'data/original_logo_sha256.txt').read_text('utf-8').split()[0]
 assert sha==expected, 'Le fichier original du logo a changé !'
-for identifier in ('divisionHome','view-prospect','view-scanner','view-calcul','view-salvage','view-crafting','view-dismantle','ztDataGrid','ztProjectsPanel','ztProcurementPanel','ztProcList','ztProcSummary','view-revente','ztSaleCommodity','ztSaleAmount','ztSaleResults'):
+for identifier in ('divisionHome','view-prospect','view-scanner','view-calcul','view-salvage','view-crafting','view-autolist','view-dismantle','ztDataGrid','ztProjectsPanel','ztProcurementPanel','ztProcList','ztProcSummary','view-revente','ztSaleCommodity','ztSaleAmount','ztSaleResults'):
     assert identifier in p.ids, 'Onglet manquant: '+identifier
 for ext in ('bootstrap.js','app.js','workspace.js','service-worker.js'):
     assert (base/ext).is_file(),'Fichier manquant: '+ext

@@ -1,5 +1,5 @@
-const CACHE='zteam-craft-center-v2-dismantling';
-const SHELL=['./','./index.html','./bootstrap.js','./app.js','./workspace.js','./data/update_status.json','./data/update_review.json'];
+const CACHE='zteam-craft-center-v4-autolist';
+const SHELL=['./','./index.html','./bootstrap.js','./app.js','./workspace.js','./mission_sources.json','./data/update_status.json','./data/update_review.json'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(async cache=>{
     await Promise.all(SHELL.map(path=>cache.add(path).catch(()=>null)));

@@ -7,7 +7,7 @@
     'craftProjectsV154','craftActiveProjectV154','craftBlueprintPlan','craftResourceStock','craftQualityLots',
     'craftScopeV16','procureOverridesV154','procureTrackingV154','procureSystemV154',
     'collection','favorites','history','prospectOre','prospectSystem','salvageShip','salvageSystem',
-    'dismantleObservationsV161'
+    'dismantleObservationsV161','autoProgressV17'
   ];
   const FORMAT='ZTeamCraftCenterWorkspace';
   const VERSION=1;
