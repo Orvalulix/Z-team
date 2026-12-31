@@ -48,6 +48,8 @@ jobs:
         run: python scripts/refresh_uex_sales.py --site site
       - name: Enrichir les missions et donneurs de blueprints (API communautaire, conserve le cache en cas de panne)
         run: python scripts/refresh_mission_sources.py --site site
+      - name: Verifier les soutes des vaisseaux de salvage
+        run: python scripts/refresh_salvage_ships.py --site site
       - name: Sauvegarder les donnees validees dans main
         shell: bash
         run: |
