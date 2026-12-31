@@ -1,4 +1,4 @@
-const CACHE='zteam-craft-center-v4-autolist';
+const CACHE='zteam-craft-center-v5-refining';
 const SHELL=['./','./index.html','./bootstrap.js','./app.js','./workspace.js','./mission_sources.json','./data/update_status.json','./data/update_review.json'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(async cache=>{

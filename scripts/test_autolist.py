@@ -55,6 +55,14 @@ def run():
             page.fill('[data-al-slot="0"]', '800'); page.press('[data-al-slot="0"]', 'Tab')
             assert result.inner_text().count('Q800 minimum') == 1, result.inner_text()
             assert page.locator('.al-bp details').first.get_attribute('open') is not None
+            # Minerai brut estimé : raffiné ÷ rendement, bonus compris, et sensible à la méthode choisie.
+            raws = page.locator('.al-row .al-raw')
+            assert raws.count() == len(page.locator('.al-row').all()), result.inner_text()
+            first = lambda: float(raws.first.inner_text().split('≈')[1].split('cSCU')[0].replace('\u202f', '').replace('\xa0', '').replace(' ', '').replace(',', '.'))
+            need = float(page.locator('[data-al-got]').first.get_attribute('data-al-max')); best = first()
+            assert need / .45 / 1.3 <= best <= need / .45 / .7 + .1, (need, best)
+            page.select_option('#alMethod', 'kazen'); slow = first()
+            assert abs(slow / best - .45 / .315) < .02, (best, slow)
             # Suivi de récolte.
             page.locator('[data-al-all]').first.click()
             assert page.locator('.al-row.al-done').count() == 1
@@ -66,6 +74,9 @@ def run():
             data = json.loads(Path(dl.value.path()).read_text('utf-8'))
             assert data['format'] == 'ZTeamCraftList' and any(m['min_quality'] == 800 and m['location'] for m in data['materials'])
             assert sum(m['collected'] for m in data['materials']) > 0
+            assert any(m['raw_estimate'] for m in data['materials'])
+            assert all(m['raw_estimate'] is None for m in data['materials'] if m['name'] == 'Hadanite')
+            assert data['refining']['method'] == 'kazen' and data['refining']['estimated'] is True
             # Filtre système : jamais un lieu d'un autre système.
             page.select_option('#alSystem', 'S')
             assert not any(x in ('Pyro', 'Nyx') for x in page.locator('.al-stop header .muted').all_inner_texts())
@@ -78,10 +89,20 @@ def run():
             page.evaluate("document.querySelector('[data-view=autolist]').click()")
             assert page.locator('[data-al-q]').first.input_value() == '650'
             assert page.locator('.al-row.al-done').count() == 1
+            assert page.input_value('#alMethod') == 'kazen'
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Débordement horizontal'
             page.wait_for_timeout(200)
             shots = Path('/tmp/shots')
             if shots.is_dir(): page.evaluate('scrollTo(0,0)'); page.screenshot(path=str(shots / f'auto{width}.png'), full_page=True)
+            # Calculateur de raffinage débloqué et soutes de salvage publiées.
+            page.evaluate("document.querySelector('[data-enter-division=salvage]').click()")
+            ships = json.loads((SITE / 'data/salvage_ships.json').read_text('utf-8'))['ships']
+            for ship_id, live in ships.items():
+                page.evaluate("id=>{const e=document.getElementById('salvageShip');e.value=id;e.dispatchEvent(new Event('change'));}", ship_id)
+                assert page.text_content('#salvageCargo') == f"{live['cargo']} SCU"
+                assert (live['patch'] or 'non indiqué') in page.text_content('#salvageSource')
+            assert 'tampons 4.10.3' in page.text_content('#ztDataGrid')
+            assert 'désactivé' not in page.text_content('#calcMethod >> xpath=ancestor::section[1]').lower()
             assert not errors, errors
         # Stock sans qualité accepté quand la recette n'exige que Q1.
         page = browser.new_page()

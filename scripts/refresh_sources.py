@@ -99,7 +99,7 @@ def stable_status(previous,site):
   status=previous if isinstance(previous,dict) else {}
   status.update({'app':'Z-Team Craft Center','version':'V16.0-Web','checked_at':utcnow()})
   status.setdefault('sources',{})
-  status['notes']='Salvage manuel (4.10.3), méthodes de raffinage estimatives, démontage non assimilable au rendement réel.'
+  status['notes']='Soutes de salvage via API Wiki, tampons manuels (4.10.3), méthodes de raffinage estimatives, démontage non assimilable au rendement réel.'
   return status
 
 def refresh(site:Path, downloader=download, approve_major=False):

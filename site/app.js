@@ -142,6 +142,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     $('salvageBuffer').textContent=ship.buffer+' SCU';
     $('salvageShipMaterial').textContent=ship.material;
     $('salvageShipDetail').textContent=ship.detail;
+    $('salvageSource').textContent=(ship.live?`Soute : API Star Citizen Wiki, ${ship.patch?'patch '+ship.patch:'patch non indiqué'}`:'Soute : relevé 4.10.3')+' · Tampon : relevé 4.10.3';
     $$('[data-raw-for]').forEach(row=>{row.dataset.shipMatch=String(row.dataset.rawFor===ship.raw);});
     safeLocal.set('salvageShip',id);
   }
@@ -154,6 +155,22 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   $('salvageShip').addEventListener('change',renderSalvageShip);
   $('salvageSystem').addEventListener('change',renderSalvageStations);
   renderSalvageShip();renderSalvageStations();
+  // Soutes publiées depuis l'API Star Citizen Wiki ; le tampon n'y figure pas et reste un relevé 4.10.3.
+  (async()=>{
+    try{
+      const response=await fetch('./data/salvage_ships.json',{cache:'no-store'});if(!response.ok)return;
+      const doc=await response.json(),patches=new Set();
+      for(const [id,ship] of Object.entries(SALVAGE_SHIPS)){
+        const live=doc?.ships?.[id],cargo=Number(live?.cargo);
+        if(!Number.isFinite(cargo)||cargo<=0||cargo>5000)continue;
+        if(cargo!==ship.cargo)ship.detail='Soute modifiée depuis le relevé 4.10.3 : disposition des caisses à vérifier en jeu.';
+        ship.cargo=cargo;ship.live=true;ship.patch=typeof live.patch==='string'?live.patch.slice(0,12):null;if(ship.patch)patches.add(ship.patch);
+      }
+      if(!patches.size)return;
+      window.ZTEAM_SALVAGE_LABEL=`Soutes Wiki ${[...patches].sort().pop()} · tampons 4.10.3`;
+      renderSalvageShip();window.dispatchEvent(new Event('zteam-salvage-ready'));
+    }catch(e){/* valeurs manuelles conservées */}
+  })();
   let toastHandle;
   function toast(message) {
     const el=$('toast');el.textContent=message;el.classList.add('show');
@@ -390,6 +407,10 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   // Model: SCMINER 4.10.3 (community estimates, not CIG-confirmed job yields).
   // Formula: refined SCU ≈ raw SCU × base method recovery × (1 + station ore bonus/100).
   // Sources reviewed 2026-11-18: scminer.rocks/data/refineries, starcitizen.tools/Refining.
+  // SCMINER affiche les mêmes rendements pour le patch 5.0 (contrôle du 31/12/2026). Un autre patch reste bloqué jusqu'à vérification.
+  const REFINING_PATCH=STRATA_VERIFIED?String(STRATA_CURRENT.meta.current_patch):'4.10.3';
+  const REFINING_READY=/^(?:4\.10\.3|5\.0(?:\.\d+)?)$/.test(REFINING_PATCH);
+  window.ZTEAM_REFINING_READY=REFINING_READY;
   const REFINING_METHODS = {
     dinyx:0.45, ferron:0.45, pyrometric:0.45,
     thermonatic:0.3825, electrostarolysis:0.3825, gaskin:0.3825,
@@ -410,13 +431,13 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     const amount=$('outSCU'),formula=$('outFormula');
     if(raw===null){amount.textContent='—';formula.textContent='Saisis une quantité brute.';return;}
     if(!Number.isFinite(raw)||raw<0||raw>1000000){amount.textContent='—';formula.textContent='Quantité brute invalide.';return;}
-    if(STRATA_VERIFIED && STRATA_CURRENT.meta.current_patch!=='4.10.3'){amount.textContent='—';formula.textContent='Méthodes chiffrées non vérifiées pour '+STRATA_CURRENT.meta.current_patch+' ; attendre un modèle du nouveau patch.';return;}
+    if(!REFINING_READY){amount.textContent='—';formula.textContent='Méthodes chiffrées non vérifiées pour '+STRATA_CURRENT.meta.current_patch+' ; attendre un modèle du nouveau patch.';return;}
     if(!bonus){amount.textContent='—';formula.textContent='Pas de bonus de raffinerie documenté pour ce minerai.';return;}
     const multiplier=base*(1+bonus.bonus/100);
     if(!Number.isFinite(multiplier)||multiplier<0){amount.textContent='—';formula.textContent='Calcul indisponible.';return;}
     const refined=Math.round((raw*multiplier+Number.EPSILON)*100)/100;
     amount.textContent='≈ '+fmt(refined,{minimumFractionDigits:2,maximumFractionDigits:2})+' SCU';
-    formula.textContent=`Estimation communautaire SCMINER 4.10.3, non contractuelle · Méthode : ${fmt(base*100,{maximumFractionDigits:2})} % · Bonus station ${STRATA_VERIFIED?'Strata':'local V15 non resynchronisé'} : ${signed(bonus.bonus)} · Rendement indicatif : ${fmt(multiplier*100,{maximumFractionDigits:2})} %`;
+    formula.textContent=`Estimé · rendements communautaires SCMINER ${REFINING_PATCH} · Méthode : ${fmt(base*100,{maximumFractionDigits:2})} % · Bonus station ${STRATA_VERIFIED?'Strata':'local V15 non resynchronisé'} : ${signed(bonus.bonus)} · Rendement indicatif : ${fmt(multiplier*100,{maximumFractionDigits:2})} %`;
   }
   $('calcOre').value=prospectOre;
   $('calcOre').addEventListener('change',()=>{updateStationOptions();updateEstimate();});
@@ -1413,15 +1434,23 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     const best=bonusRows(ore.id);
     return best.find(x=>x.system===system)||best[0]||null;
   }
+  let autoMethod=safeLocal.get('autoRefineMethodV171','dinyx');if(!Object.hasOwn(REFINING_METHODS,autoMethod))autoMethod='dinyx';
+  // Minerai brut estimé (hors roche inerte) : raffiné ÷ (rendement de la méthode × bonus de station).
+  function autoRaw(row,site,amount){
+    if(!REFINING_READY||site?.group!=='ship'||row.unit!=='cSCU'||amount<=1e-8)return null;
+    const ref=autoRefinery(row,site.system),rate=REFINING_METHODS[autoMethod]*(1+(ref?.bonus||0)/100);
+    return rate>0?round6(amount/rate):null;
+  }
+  const autoRound=n=>fmt(Math.ceil(n*10-1e-6)/10,{maximumFractionDigits:1});
   const autoQ=q=>q>0?'Q'+q+' minimum':'Qualité libre';
   function autoRowHTML(row,site){
-    const got=autoGot(row),rest=Math.max(0,row.missing-got),done=rest<=1e-8,ref=site?.group==='ship'?autoRefinery(row,site.system):null;
+    const got=autoGot(row),rest=Math.max(0,row.missing-got),done=rest<=1e-8,ref=site?.group==='ship'?autoRefinery(row,site.system):null,raw=autoRaw(row,site,rest);
     const seen=new Set(site?[site.system+'|'+site.name]:[]);
     const others=site?[...row.sites].sort((a,b)=>(b.index??0)-(a.index??0)).filter(s=>{const id=s.system+'|'+s.name;if(seen.has(id))return false;seen.add(id);return true;}).slice(0,3):[];
     const facts=[site?MINE_METHODS[site.group]:'',site&&site.index!==null?`${fmtCraft(site.index)} % des gisements du lieu`:'',ref?`Raffinage : ${stationLabel(ref)} (${signed(ref.bonus)})`:''].filter(Boolean);
     return `<div class="al-row ${done?'al-done':''}"><div class="al-what"><strong>${escape(row.label)}</strong><span class="al-q ${row.quality?'al-q-set':''}">${autoQ(row.quality)}</span>
         ${facts.length?`<small>${facts.map(escape).join(' · ')}</small>`:''}${others.length?`<small>Sinon : ${others.map(s=>escape(s.name+' ('+SYSTEMS[s.system]+')')).join(', ')}</small>`:''}${row.stock>1e-8?`<small>${fmtCraft(row.stock)} ${escape(row.unit)} déjà en stock</small>`:''}</div>
-      <div class="al-amount"><b>${fmtCraft(done?row.missing:rest)}</b> ${escape(autoUnit(done?row.missing:rest,row.unit))}<small>${done?'récolté':got>0?`sur ${fmtCraft(row.missing)}`:'à récupérer'}</small></div>
+      <div class="al-amount"><b>${fmtCraft(done?row.missing:rest)}</b> ${escape(autoUnit(done?row.missing:rest,row.unit))}<small>${done?'récolté':got>0?`sur ${fmtCraft(row.missing)}`:'à récupérer'}</small>${raw!==null?`<small class="al-raw">≈ ${autoRound(raw)} cSCU brut (estimé)</small>`:''}</div>
       <div class="al-track"><label>Récolté<input type="number" min="0" step="any" inputmode="decimal" value="${got||''}" placeholder="0" data-al-got="${escape(autoKey(row))}" data-al-max="${row.missing}" aria-label="Quantité récoltée de ${escape(row.label)}"/></label><button class="btn compact ${done?'ghost':''}" type="button" data-al-all="${escape(autoKey(row))}" data-al-max="${done?0:row.missing}">${done?'Annuler':'Tout récolté'}</button></div></div>`;
   }
   function autoPlanHTML(){
@@ -1460,14 +1489,14 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
       +(absent.length?block('Sans lieu connu ici',procSystem==='all'?'Aucun lieu dans les données':'Absent de '+escape(SYSTEMS[procSystem]),absent.map(r=>autoRowHTML(r)+(r.all.length?`<p class="al-note">Présent dans : ${[...new Set(r.all.map(s=>SYSTEMS[s.system]))].map(escape).join(', ')}</p>`:'')).join('')):'')
       +(other.length?block('Achat, butin ou cueillette','Origine absente des données : à chercher en jeu',other.map(r=>autoRowHTML(r)).join('')):'')
       +(covered.length?block('Déjà en stock','',`<p class="al-note">${covered.map(r=>escape(`${r.label} ${fmtCraft(r.need)} ${r.unit}`)).join(' · ')}</p>`):'')
-      +'<p class="craft-footnote">100 cSCU = 1 SCU. Les quantités sont en matière raffinée : prévois plus de minerai brut. La qualité dépend de la roche : contrôle-la au scan avant de miner.</p>';
+      +`<p class="craft-footnote">100 cSCU = 1 SCU. ${REFINING_READY?'La grande quantité est la matière raffinée nécessaire. Le minerai brut est estimé avec la raffinerie indiquée, hors roche inerte ; le devis en jeu fait foi.':'Les quantités sont en matière raffinée : prévois plus de minerai brut.'} La qualité dépend de la roche : contrôle-la au scan avant de miner.</p>`;
   }
   function autoText(){
     const rows=autoRows(),stops=autoStops(rows),todo=rows.filter(r=>r.missing-autoGot(r)>1e-8),placed=new Set();
     const line=r=>`• ${r.label} : ${fmtCraft(r.missing-autoGot(r))} ${autoUnit(r.missing-autoGot(r),r.unit)} · ${autoQ(r.quality)}`;
     const lines=['Z-TEAM · LISTE DE CRAFT',craftPlan.map(p=>`${p.qty} × ${craftMap.get(p.id)?.name||p.name}`).join(', ')];
     stops.forEach((s,i)=>{const items=s.rows.filter(x=>todo.includes(x.row));if(!items.length)return;lines.push('',`${i+1}. ${s.name} (${SYSTEMS[s.system]})`);
-      for(const x of items){placed.add(x.row);lines.push(line(x.row)+' · '+MINE_METHODS[x.site.group].toLowerCase());}});
+      for(const x of items){placed.add(x.row);const raw=autoRaw(x.row,x.site,x.row.missing-autoGot(x.row));lines.push(line(x.row)+' · '+MINE_METHODS[x.site.group].toLowerCase()+(raw!==null?` · ≈ ${autoRound(raw)} cSCU brut (estimé)`:''));}});
     const rest=todo.filter(r=>!placed.has(r));
     if(rest.length){lines.push('','Autres');for(const r of rest)lines.push(line(r)+(r.method==='salvage'?' · salvage':''));}
     return lines.join('\n');
@@ -1479,7 +1508,8 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     return {format:'ZTeamCraftList',version:1,exported_at:new Date().toISOString(),patch:$('craftPatchLabel').textContent,
       project:craftProjects.find(p=>p.id===activeProjectId)?.name||'',
       blueprints:craftPlan.map(p=>({name:craftMap.get(p.id)?.name||p.name,quantity:p.qty,target_quality:p.q??null})),
-      materials:rows.map(r=>{const w=where.get(r),got=autoGot(r);return {name:r.name,label:r.label,unit:r.unit,min_quality:r.quality,needed:r.need,in_stock:r.stock,collected:got,remaining:round6(Math.max(0,r.missing-got)),
+      refining:REFINING_READY?{method:autoMethod,estimated:true,source:'SCMINER',patch:REFINING_PATCH}:null,
+      materials:rows.map(r=>{const w=where.get(r),got=autoGot(r);return {name:r.name,label:r.label,unit:r.unit,min_quality:r.quality,needed:r.need,in_stock:r.stock,collected:got,remaining:round6(Math.max(0,r.missing-got)),raw_estimate:w?autoRaw(r,w.x.site,r.missing-got):null,
         method:w?w.x.site.group:r.method,stop:w?.stop??null,location:w?.x.site.name??null,system:w?SYSTEMS[w.x.site.system]:null};})};
   }
   function autoSearch(){
@@ -1515,6 +1545,8 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
     if(!Number.isFinite(n)||n<0){toast('Quantité invalide.');renderAutoList();return;}autoSetGot(el.dataset.alGot,Math.min(n,Number(el.dataset.alMax)));});
   $('alResult').addEventListener('click',e=>{const el=e.target.closest('[data-al-all]');if(el){autoSetGot(el.dataset.alAll,Number(el.dataset.alMax));return;}if(e.target.closest('[data-al-salvage]'))enterDivision('salvage');});
   $('alSystem').addEventListener('change',e=>{procSystem=['all','S','P','N'].includes(e.target.value)?e.target.value:'all';safeLocal.set('procureSystemV154',procSystem);renderCraftNeeds();});
+  $('alMethod').innerHTML=$('calcMethod').innerHTML;$('alMethod').value=autoMethod;$('alMethod').disabled=!REFINING_READY;
+  $('alMethod').addEventListener('change',e=>{if(!Object.hasOwn(REFINING_METHODS,e.target.value))return;autoMethod=e.target.value;safeLocal.set('autoRefineMethodV171',autoMethod);renderAutoList();});
   $('alCopy').addEventListener('click',()=>procCopy(autoText()));
   $('alExport').addEventListener('click',()=>{
     const url=URL.createObjectURL(new Blob([JSON.stringify(autoExport(),null,2)],{type:'application/json'})),a=document.createElement('a');
@@ -1767,12 +1799,14 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
   const checkedTxt=(checked&&!isNaN(+checked))?checked.toLocaleString('fr-BE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'première publication en attente';
   box.replaceChildren(
     entry('Mining',hasStrata?`Strata ${stpatch}${s.strata?.source_date?' · '+s.strata.source_date:''}${runtime.mining==='cache'?' · cache hors ligne':''}${stale(s.strata)?' · MAJ à vérifier':''}`:'Données historiques · sans taux validés',!hasStrata||stale(s.strata)),
-    entry('Raffinage',hasStrata?'Bonus station Strata · méthodes estimées':'Estimations historiques',true),
-    entry('Salvage','Valeurs manuelles · patch 4.10.3',true),
+    entry('Raffinage',hasStrata?window.ZTEAM_REFINING_READY?`Bonus Strata ${stpatch} · méthodes estimées`:'Bonus station Strata · méthodes à vérifier':'Estimations historiques',true),
+    entry('Salvage',window.ZTEAM_SALVAGE_LABEL||'Valeurs manuelles · patch 4.10.3',true),
     entry('Revente (UEX)',s.uex?.last_success?`UEX · relevés communautaires · ${s.uex.last_attempt_ok?'dernier contrôle réussi':'dernière MAJ échouée'}${s.uex.partial?' · couverture partielle':''}`:'Prix SCU en attente de publication',!s.uex?.last_attempt_ok),
     entry('Crafting / Démontage',hasForge?`Forge ${craftpatch}${s.forge?.source_date?' · '+s.forge.source_date:''}${stale(s.forge)?' · MAJ à vérifier':''}`:'Catalogue en attente de publication',!hasForge||stale(s.forge)),
     entry('Contrôle du site',checkedTxt,!sync.checked_at)
   );
+  // Les soutes arrivent après l'affichage du panneau.
+  window.addEventListener('zteam-salvage-ready',()=>{for(const span of box.children)if(span.firstChild?.data==='Salvage')span.querySelector('strong').textContent=window.ZTEAM_SALVAGE_LABEL;});
   if(mixed)box.appendChild(entry('ATTENTION','Patch Strata / Forge différent',true));
   if(s.strata?.review_required||s.forge?.review_required)box.appendChild(entry('VALIDATION REQUISE','Écarts importants détectés ; ancienne copie conservée',true));
   const detail=document.getElementById('ztDiagnostic');
@@ -1787,7 +1821,7 @@ const ORES=[{"id":"quantainium","name":"Quantainium","alias":"Quantainium","rs":
       if(x.error){line.textContent+=' · Cause : '+x.error;line.style.color='#ff9da8';}
       content.append(line);
     }
-    const caution=document.createElement('p');caution.textContent='Salvage : vérification manuelle ; raffinage : méthodes estimatives. Les données communautaires ne garantissent pas l’état exact du jeu.';content.append(caution);
+    const caution=document.createElement('p');caution.textContent='Salvage : soutes via l’API Star Citizen Wiki (api.star-citizen.wiki), tampons relevés en 4.10.3 ; raffinage : rendements estimés (SCMINER). Les données communautaires ne garantissent pas l’état exact du jeu.';content.append(caution);
     try{
       const res=await fetch('./data/update_review.json',{cache:'no-store'});
       if(!res.ok)throw Error('Révision non publiée');

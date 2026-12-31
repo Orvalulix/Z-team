@@ -736,7 +736,7 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 }
 </style>
 <style id="zteam-v17-autolist">
-.al-top{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:14px}.al-search{position:relative}#view-autolist .al-top .field{max-width:none}#view-autolist .al-top input,#view-autolist .al-top select{width:100%;max-width:none}
+.al-top{display:grid;grid-template-columns:minmax(0,1fr) 200px 220px;gap:14px}.al-search{position:relative}#view-autolist .al-top .field{max-width:none}#view-autolist .al-top input,#view-autolist .al-top select{width:100%;max-width:none}
 .al-matches{position:absolute;z-index:20;left:0;right:0;top:100%;margin-top:4px;background:#141c26;border:1px solid #43505f;border-radius:10px;overflow:auto;max-height:340px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
 .al-matches.is-hidden{display:none}.al-matches p{padding:10px 14px;margin:0}
 .al-matches button{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:44px;align-items:center;padding:9px 14px;background:none;border:0;border-bottom:1px solid #263140;color:inherit;text-align:left}
@@ -747,9 +747,9 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 .al-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;padding-top:8px}
 .al-progress{margin:0 0 12px}.al-stop{border:1px solid #2b3643;border-radius:12px;margin-bottom:14px;overflow:hidden}
 .al-stop header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 16px;background:#18222e}.al-stop h3{margin:0;font-size:16px;overflow-wrap:anywhere}
-.al-row{display:grid;grid-template-columns:minmax(0,1fr) 120px 230px;gap:8px 16px;align-items:center;padding:12px 16px;border-top:1px solid #2b3643}
+.al-row{display:grid;grid-template-columns:minmax(0,1fr) 165px 230px;gap:8px 16px;align-items:center;padding:12px 16px;border-top:1px solid #2b3643}
 .al-what small{display:block;margin-top:2px}.al-what strong{font-size:15px;margin-right:8px}.al-q{font-size:12px;color:#a9b5c3;white-space:nowrap}.al-q-set{color:#ffc4ca;font-weight:700}
-.al-amount b{font-size:21px}.al-amount small{display:block}.al-track{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:end}
+.al-amount b{font-size:21px}.al-amount small{display:block}.al-row .al-raw{color:#ffd9a8}.al-track{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:end}
 .al-done .al-what,.al-done .al-amount{opacity:.55}.al-done .al-what strong{text-decoration:line-through}.al-note{margin:0;padding:10px 16px;font-size:13px;color:#a9b5c3}
 @media(max-width:760px){.al-top{grid-template-columns:1fr}.al-bp{grid-template-columns:1fr 1fr}.al-bp-name{grid-column:1/-1}.al-row{grid-template-columns:minmax(0,1fr) auto}.al-track{grid-column:1/-1;grid-template-columns:1fr 1fr}.al-amount{text-align:right}}
 </style>
@@ -771,7 +771,7 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 <div class="zt-data-heading"><span>ÉTAT DES DONNÉES</span><a href="https://github.com/SeekND/Strata" rel="noopener noreferrer" target="_blank">Sources &amp; mises à jour</a></div>
 <div class="zt-data-grid" id="ztDataGrid">
 <span>Mining <strong>Synchronisation nécessaire</strong></span><span>Raffinage <strong>Estimation locale</strong></span>
-<span>Salvage <strong>Contrôle manuel 4.10.3</strong></span><span>Crafting / Démontage <strong>Forge au lancement</strong></span>
+<span>Salvage <strong>Soutes Wiki · tampons 4.10.3</strong></span><span>Crafting / Démontage <strong>Forge au lancement</strong></span>
 </div>
 <button class="btn compact ghost zt-refresh-site" id="ztRefreshSite" type="button">Vérifier la version publiée</button></div>
 <details class="zt-diagnostic" id="ztDiagnostic"><summary>Diagnostic des sources et contrôles de données</summary><div id="ztDiagnosticContent" class="zt-diagnostic-content">Consulte les métadonnées de la dernière publication.</div></details>
@@ -888,7 +888,7 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 <h3 class="panel-title">Quantité raffinée estimée</h3>
 <div class="calc-final" id="outSCU">—</div>
 <div class="calc-formula" id="outFormula">Saisis une quantité brute.</div>
-<div class="calc-disclaimer">Estimation communautaire 4.10.3. Le devis en jeu fait foi.</div>
+<div class="calc-disclaimer">Rendement estimé par la communauté. Le devis en jeu fait foi.</div>
 </div>
 </div>
 </section>
@@ -897,7 +897,7 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 <div class="section-heading"><h2 id="heading-salvage">Salvage Division</h2><button class="btn compact" id="salvageToList" type="button">Besoins en ressources</button><button class="btn compact" id="ztSalvageSales" type="button">Revente &amp; SCU</button></div>
 <div class="panel salvage-ship-panel">
 <div class="salvage-ship-head">
-<div><h3>Vaisseau de récupération</h3><div class="muted">Capacités officielles · Alpha 4.10.3</div></div>
+<div><h3>Vaisseau de récupération</h3><div class="muted" id="salvageSource">Relevés 4.10.3</div></div>
 <div class="field"><label class="field-label" for="salvageShip">Choisir un vaisseau</label><select id="salvageShip">
 <option value="vulture">Drake Vulture</option>
 <option value="fortune">MISC Fortune</option>
@@ -907,7 +907,7 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 </select></div>
 </div>
 <div aria-live="polite" class="salvage-stats">
-<div class="salvage-stat"><span>Soute officielle</span><strong id="salvageCargo">12 SCU</strong></div>
+<div class="salvage-stat"><span>Soute</span><strong id="salvageCargo">12 SCU</strong></div>
 <div class="salvage-stat"><span>Tampon de traitement</span><strong id="salvageBuffer">16 SCU</strong></div>
 <div class="salvage-stat"><span>Matériau de désintégration</span><strong class="material" id="salvageShipMaterial">Rubble</strong></div>
 </div>
@@ -941,7 +941,8 @@ table tr:nth-child(even) td{background:rgba(255,255,255,.014)}
 <div class="section-heading"><h2 id="heading-autolist">Liste automatique</h2><span class="muted" id="alProject"></span></div>
 <div class="panel">
 <div class="al-top"><div class="field al-search"><label class="field-label" for="alQuery">Que veux-tu fabriquer ?</label><input autocomplete="off" id="alQuery" placeholder="Nom du blueprint…" type="search"/><div class="al-matches is-hidden" id="alMatches"></div></div>
-<div class="field"><label class="field-label" for="alSystem">Où chercher</label><select id="alSystem"><option value="all">Tous les systèmes</option><option value="S">Stanton</option><option value="P">Pyro</option><option value="N">Nyx</option></select></div></div>
+<div class="field"><label class="field-label" for="alSystem">Où chercher</label><select id="alSystem"><option value="all">Tous les systèmes</option><option value="S">Stanton</option><option value="P">Pyro</option><option value="N">Nyx</option></select></div>
+<div class="field"><label class="field-label" for="alMethod">Raffinage (estimé)</label><select id="alMethod"></select></div></div>
 <div id="alPlan"></div>
 </div>
 <div class="panel" style="margin-top:17px">

@@ -1,0 +1,26 @@
+{
+ "source": "https://api.star-citizen.wiki",
+ "updated_at": "2026-12-31",
+ "ships": {
+  "salvation": {
+   "cargo": 6,
+   "patch": "5.0.0"
+  },
+  "vulture": {
+   "cargo": 12,
+   "patch": "5.0.0"
+  },
+  "fortune": {
+   "cargo": 16,
+   "patch": null
+  },
+  "moth": {
+   "cargo": 224,
+   "patch": "5.0.0"
+  },
+  "reclaimer": {
+   "cargo": 420,
+   "patch": "5.0.0"
+  }
+ }
+}
